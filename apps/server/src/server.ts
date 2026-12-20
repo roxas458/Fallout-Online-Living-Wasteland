@@ -18,6 +18,7 @@ type Link = {
   id: string
   count: number
   last: number
+  lastSave?: number
   ws?: WebSocket
   out: Message[]
 }
@@ -37,9 +38,12 @@ function sameSite(headers: FastifyRequest['headers']) {
   }
 }
 export async function server(path: string, staticFiles = true) {
-  const app = Fastify({ bodyLimit: 8192 })
+  const app = Fastify({
+    bodyLimit: 8192,
+    trustProxy: process.env.RENDER === 'true' ? (_address, hop) => hop === 0 : false,
+  })
   const db = new Store(path)
-  const world = new World(db.stock(), db.bodies())
+  const world = new World(db.stock(), db.bodies(), db.life())
   const links = new Map<string, Link>()
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
   const save = () =>
@@ -47,6 +51,7 @@ export async function server(path: string, staticFiles = true) {
       Array.from(world.peers.values(), (q) => q.player),
       world.stock,
       world.bodies,
+      world.snapshot(),
     )
   function drop(link: Link) {
     if (!links.has(link.id)) return
@@ -116,6 +121,8 @@ export async function server(path: string, staticFiles = true) {
     link.last = world.time
     const c = parsed.data
     if (c.type === 'save') {
+      if (link.lastSave !== undefined && world.time - link.lastSave < 1) return
+      link.lastSave = world.time
       save()
       link.peer.send({ kind: 'saved' })
       return
@@ -154,6 +161,7 @@ export async function server(path: string, staticFiles = true) {
     })
     return session
   }
+  app.get('/healthz', async () => ({ ok: true, version: '0.1.0' }))
   app.get('/api/me', async (req) => {
     const a = account(req)
     return info(a?.id, a?.login)
@@ -198,7 +206,8 @@ export async function server(path: string, staticFiles = true) {
     return info(id, a?.login)
   })
   app.server.on('upgrade', (req, socket, head) => {
-    const url = new URL(req.url || '/', 'http://localhost')
+    if (!req.url?.startsWith('/play?')) return socket.destroy()
+    const url = new URL(req.url, 'http://localhost')
     const key = app.parseCookie(req.headers.cookie || '').lw
     if (!key || url.pathname !== '/play' || !sameSite(req.headers) || !db.account(key)) {
       socket.destroy()
@@ -258,7 +267,7 @@ export async function server(path: string, staticFiles = true) {
       if (l.ws && tick % 300 === 0) l.ws.ping()
       if (l.ws && tick % 2 === 0) l.peer.send(world.frame(l.peer.player))
     }
-    if (tick % 400 === 0 && links.size) {
+    if (tick % 400 === 0) {
       save()
       for (const l of links.values()) l.peer.send({ kind: 'saved' })
     }

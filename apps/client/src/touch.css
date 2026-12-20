@@ -1,0 +1,329 @@
+.touch-controls {
+  display: none;
+}
+.people {
+  display: grid;
+  height: 100%;
+  grid-template-columns: 32% 64%;
+  gap: 4%;
+}
+.people .scroll {
+  padding-right: 0.4em;
+  overflow-wrap: anywhere;
+}
+.people .scroll:last-child {
+  border-left: 1px solid var(--glow);
+  padding-left: 0.8em;
+}
+.people .wide small {
+  display: block;
+}
+.near-actors button small {
+  max-width: 52%;
+  text-align: right;
+}
+@media (pointer: coarse), (max-width: 650px), (max-height: 500px) {
+  .game {
+    --safe-left: max(3.1%, env(safe-area-inset-left));
+    --safe-right: max(3.1%, env(safe-area-inset-right));
+    --safe-bottom: max(12px, env(safe-area-inset-bottom));
+    --safe-top: max(12px, env(safe-area-inset-top));
+    --pad: clamp(88px, 26vw, 124px);
+    --baseline: calc(var(--safe-bottom) + 82px);
+  }
+  .touch-controls {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .touch-controls button {
+    position: absolute;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    color: var(--pale);
+    background: #061d16a1;
+    box-shadow:
+      inset 0 0 14px var(--glow),
+      0 0 0 3px #041e1360;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+    pointer-events: auto;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .touch-controls .stick {
+    width: var(--pad);
+    height: var(--pad);
+    left: var(--safe-left);
+    bottom: var(--baseline);
+    color: inherit;
+    background: repeating-conic-gradient(from 89deg, #acffb68f 0 2deg, #05221e70 2deg 90deg);
+    outline: 1px dashed #bfffc37a;
+    outline-offset: -8px;
+  }
+  .stick i {
+    transform: var(--offset, none);
+    width: 45%;
+    height: 45%;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    background: #18432aee;
+    box-shadow:
+      0 0 0.65em var(--glow),
+      inset 0 0 8px #b1ffb344;
+  }
+  .touch-combat {
+    position: absolute;
+    right: var(--safe-right);
+    bottom: var(--baseline);
+    width: var(--pad);
+    height: var(--pad);
+  }
+  .touch-combat button {
+    width: 42px;
+    height: 42px;
+    font-size: 20px;
+    color: inherit;
+  }
+  .touch-combat .first-aid {
+    left: 0;
+    bottom: 0;
+    font: 500 14px var(--mono);
+    display: flex;
+    justify-content: center;
+  }
+  .touch-combat .reload {
+    right: 0;
+    top: 0;
+  }
+  .touch-combat .touch-aim {
+    left: 1px;
+    top: 1px;
+  }
+  .touch-combat .trigger {
+    right: 0;
+    bottom: 0;
+    width: 54%;
+    height: 54%;
+    font-size: 30px;
+  }
+  .touch-combat .ready {
+    color: #ffd886;
+  }
+  .touch-combat button:active {
+    color: #04160a;
+    background: var(--pale);
+  }
+  .game .hud-center {
+    bottom: var(--baseline);
+    gap: 10px;
+    width: calc(100% - var(--pad) * 2 - 8%);
+    font-size: 15px;
+  }
+  .game .interact {
+    line-height: 1.26;
+    white-space: normal;
+    max-width: 100%;
+    background: #00140799;
+    padding: 0.24em 0.44em;
+    font-size: 1em;
+  }
+  .game .shortcuts {
+    gap: 4px;
+    font-size: 16px;
+  }
+  .game .shortcuts .shoot,
+  .shortcuts button[aria-label='Прицел'],
+  .shortcuts small,
+  .interact .key-hint {
+    display: none;
+  }
+  .game .shortcuts .open-pip {
+    padding: 0 6px;
+    border: 1px solid;
+    min-height: 42px;
+    background: #01150db0;
+  }
+  .shortcuts .open-pip svg {
+    display: none;
+  }
+  .game .hud-tools {
+    top: var(--safe-top);
+    right: var(--safe-right);
+  }
+  .game .hud-top {
+    top: var(--safe-top);
+    left: var(--safe-left);
+  }
+  .game .hud-tools button,
+  .game .shortcuts button[aria-label='Карта'] {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 18px;
+    border: 0;
+  }
+  .game .vitals {
+    bottom: var(--safe-bottom);
+    font-size: 14px;
+  }
+  .game .vitals.left {
+    left: var(--safe-left);
+  }
+  .game .vitals.right {
+    right: var(--safe-right);
+  }
+  .game .vitals .lower {
+    min-height: 30px;
+  }
+  .game .replies {
+    bottom: max(4%, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .game .answers button,
+  .game .near-actors button {
+    min-height: 42px;
+  }
+  .game .chat {
+    bottom: var(--safe-bottom);
+    max-height: 70dvh;
+    overflow: auto;
+  }
+  .game input {
+    font-size: 16px;
+  }
+  .game .screen .wide,
+  .game .screen .boxed {
+    min-height: 36px;
+  }
+  .game .shut {
+    width: 40px;
+    height: 40px;
+  }
+  .game .hardware button {
+    min-width: 44px;
+  }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .game .screen footer {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    font-size: clamp(13px, 3.8vw, 16px);
+  }
+  .game .screen footer:before {
+    display: none;
+  }
+  .game .screen footer button {
+    min-height: 35px;
+    border-color: #76ff9a54;
+  }
+  .game .screen .people {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .people .scroll:first-child {
+    display: flex;
+    overflow-x: auto;
+    max-height: 62px;
+    padding: 0;
+  }
+  .people .wide {
+    width: auto;
+    min-width: fit-content;
+  }
+  .people .scroll:last-child {
+    border: 0;
+    padding: 0;
+  }
+  .game .device {
+    min-height: 0;
+    height: min(95dvh, 800px);
+  }
+  .game .screen {
+    padding: 7% 3% 6%;
+  }
+  .game .screen header {
+    font-size: clamp(11px, 3.2vw, 15px);
+  }
+  .game .locality {
+    padding-right: 0;
+    font-size: 0.92em;
+  }
+  .game .hud-center {
+    font-size: clamp(13px, 3.8vw, 17px);
+  }
+  .game .shortcuts {
+    font-size: clamp(13px, 3.7vw, 17px);
+  }
+  .game .shortcuts button[aria-label='Карта'] {
+    min-width: 32px;
+  }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  .game .shortcuts button[aria-label='Карта'] {
+    display: none;
+  }
+  .game .hud-top {
+    font-size: 12px;
+  }
+  .touch-combat .trigger {
+    width: 50%;
+    height: 50%;
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .game {
+    --pad: clamp(90px, 26dvh, 108px);
+    --baseline: calc(var(--safe-bottom) + 65px);
+  }
+  .game .hud-center {
+    bottom: var(--safe-bottom);
+    width: 36%;
+    gap: 3px;
+  }
+  .game .vitals {
+    width: 25vw;
+  }
+  .game .hud-top {
+    max-width: 49vw;
+  }
+  .game .hud-tools > div:first-child {
+    display: flex;
+  }
+  .game .hud-tools {
+    gap: 2px;
+  }
+  .game .hud-tools > div {
+    gap: 0;
+  }
+  .game .shortcuts {
+    font-size: 14px;
+  }
+  .game .replies {
+    width: 88%;
+    max-height: 68%;
+    bottom: var(--safe-bottom);
+  }
+  .game .speaker {
+    top: var(--safe-top);
+  }
+  .game .screen footer {
+    font-size: clamp(12px, 3.6dvh, 17px);
+  }
+  .game .screen footer button {
+    min-height: 32px;
+  }
+  .game .shut {
+    bottom: 5%;
+  }
+  .game .hardware {
+    font-size: 13px;
+  }
+}

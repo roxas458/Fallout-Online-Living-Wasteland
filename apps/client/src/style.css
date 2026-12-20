@@ -666,3 +666,46 @@ details p {
   font-size: 0.9em;
   padding: 0.6em 1em;
 }
+@media (pointer: coarse), (max-width: 650px) {
+  body {
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+  button {
+    touch-action: manipulation;
+  }
+  .main-list button,
+  .colors button,
+  .stat button,
+  .choices button,
+  .panel .line {
+    min-height: 40px;
+  }
+  .stat button,
+  .colors button {
+    min-width: 39px;
+  }
+  .connection,
+  .toolbar {
+    bottom: max(2.5dvh, env(safe-area-inset-bottom));
+  }
+  .panel input,
+  .panel select {
+    font-size: max(16px, 1em);
+  }
+  .panel .inner {
+    overscroll-behavior: contain;
+  }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .main-list button {
+    min-height: 0;
+    height: 10dvh;
+  }
+  .main-list {
+    gap: 0;
+  }
+  .panel {
+    font-size: 15px;
+  }
+}

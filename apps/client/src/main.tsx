@@ -28,6 +28,7 @@ import '@fontsource/ibm-plex-mono/latin-500.css'
 import '@fontsource/ibm-plex-mono/cyrillic-500.css'
 import './style.css'
 
+const demo = import.meta.env.VITE_DEMO === '1'
 const Game = lazy(() => import('./Game'))
 type Screen = 'menu' | 'new' | 'load' | 'settings' | 'team' | 'quit' | 'off' | 'login' | 'register'
 const headings = {
@@ -354,7 +355,7 @@ function App() {
             <RadioTower size={18} />
             {network ? 'Сервер в сети' : 'Нет связи'}
             <span>·</span>
-            <span>v0.1.0</span>
+            <span>{demo ? 'Демо 0.1.0' : 'v0.1.0'}</span>
           </div>
           <div className="toolbar">
             <button
@@ -479,9 +480,16 @@ function App() {
                       ))}
                     </div>
                   </div>
+                  {account.login && demo && (
+                    <p className="sub">
+                      Демоверсия. При остановке сервера персонажи и аккаунты удаляются.
+                    </p>
+                  )}
                   {!account.login && (
                     <p className="sub">
-                      Сохранение привязано к этому браузеру.{' '}
+                      {demo
+                        ? 'Демоверсия. При остановке сервера персонажи и аккаунты удаляются.'
+                        : 'Сохранение привязано к этому браузеру.'}{' '}
                       <button type="button" onClick={() => go('register')}>
                         Создать аккаунт
                       </button>
@@ -495,6 +503,12 @@ function App() {
               {screen === 'load' && (
                 <>
                   <h3>{account.login || 'Локальный профиль'}</h3>
+                  {demo && (
+                    <p className="sub">
+                      Сохранения временные. Сервер засыпает через 15 минут без игроков, затем мир
+                      начинается заново.
+                    </p>
+                  )}
                   {profiles.length ? (
                     profiles.map((p) => (
                       <button className="profile" key={p.id} onClick={() => play(p.id)}>
@@ -603,7 +617,9 @@ function App() {
                 <>
                   <p>
                     {account.login
-                      ? 'Выйти из аккаунта? Все персонажи сохранены на сервере.'
+                      ? demo
+                        ? 'Выйти из аккаунта демоверсии?'
+                        : 'Выйти из аккаунта? Все персонажи сохранены на сервере.'
                       : 'Выключить терминал? Продолжить можно в этом браузере.'}
                   </p>
                   <button

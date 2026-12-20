@@ -35,7 +35,11 @@ import { tone, radio, settings, apply } from './audio'
 import Viewport from './Viewport'
 import PipBoy from './PipBoy'
 import Talk from './Talk'
+import { TouchControls, type Stick } from './TouchControls'
+import { clockText, clockMinutes } from '../../../packages/content/locals'
+import { pathTo } from '../../../packages/world/navigation'
 import './game.css'
+import './touch.css'
 function Bar({ value, total }: { value: number; total: number }) {
   return (
     <div className="segments">
@@ -140,7 +144,9 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
   const link = useRef<ReturnType<typeof connect> | null>(null),
     keys = useRef(new Set<string>()),
     current = useRef<Frame | undefined>(undefined)
-  const route = useRef<{ point: Point; npc?: string } | null>(null),
+  const stick = useRef<Stick | null>(null),
+    firing = useRef(false)
+  const route = useRef<{ point: Point; npc?: string; path?: Point[]; goal?: Point } | null>(null),
     locked = useRef(false),
     notice = useRef(0)
   const isModal = !!(pip || paused || chat || dialog || list)
@@ -168,7 +174,8 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
     frame?.near
       .filter((m) => m.role !== 'player' && available(m))
       .sort((a, b) => distanceTo(a) - distanceTo(b)) || []
-  const active = near[0]
+  const quest = frame && objective(frame.me, frame.near)
+  const active = near.find((m) => m === quest?.point) ?? near[0]
   const engage = (m?: Marker) => {
     if (m) {
       stop()
@@ -256,6 +263,7 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
         x = Number(k.has('KeyD') || k.has('ArrowRight')) - Number(k.has('KeyA') || k.has('ArrowLeft'))
         y = Number(k.has('KeyS') || k.has('ArrowDown')) - Number(k.has('KeyW') || k.has('ArrowUp'))
         sprint = k.has('ShiftLeft') || k.has('ShiftRight')
+        if (stick.current) ({ x, y, sprint } = stick.current)
         const dest = route.current
         if (dest) {
           const m = f.near.find((n) => n.id === dest.npc),
@@ -272,8 +280,19 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
               stuck = 0
               flash('Путь преграждает препятствие. Выберите другую точку.')
             } else {
-              x = clamp((target.x - f.me.x) / d, -1, 1)
-              y = clamp((target.y - f.me.y) / d, -1, 1)
+              if (!dest.goal || distance(dest.goal, target) > 34 || stuck === 9) {
+                dest.path = pathTo(f.me, target)
+                dest.goal = { x: target.x, y: target.y }
+              }
+              while (dest.path && dest.path.length > 1 && distance(dest.path[0], f.me) < 15)
+                dest.path.shift()
+              const next = dest.path?.[0] ?? target
+              const range = Math.max(1, distance(next, f.me))
+              if (!m && range < 11 && dest.path?.length === 1) stop()
+              else {
+                x = (next.x - f.me.x) / range
+                y = (next.y - f.me.y) / range
+              }
             }
           }
         }
@@ -287,7 +306,11 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
     }
     let lastFire = 0
     const burst = setInterval(() => {
-      if (!locked.current && keys.current.has('Space') && Date.now() - lastFire >= 120) {
+      if (
+        !locked.current &&
+        (firing.current || keys.current.has('Space')) &&
+        Date.now() - lastFire >= 120
+      ) {
         send({ type: 'fire' })
         lastFire = Date.now()
       }
@@ -430,8 +453,11 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
       </main>
     )
   const p = frame.me,
-    q = objective(p),
-    track = pin || q.point
+    q = quest!,
+    contact = pin && 'id' in pin ? frame.contacts.find((c) => c.id === pin.id) : undefined,
+    track = contact || pin || q.point
+  const minute = clockMinutes(frame.time) % 1440
+  const night = clamp(Math.max(405 - minute, minute - 1125) / 120, 0, 1)
   const closest = sites.find((s) => distance(s, p) < 230)
   const target = dialog && frame.near.find((o) => o.id === dialog.npc)
   return (
@@ -447,7 +473,10 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
         pin={track}
         target={destination}
       />
-      <div className={'shade ' + (frame.danger ? 'toxic' : '')} />
+      <div
+        style={{ backgroundColor: 'rgba(5,16,42,' + night * 0.38 + ')' }}
+        className={'shade ' + (frame.danger ? 'toxic' : '')}
+      />
       {!dialog && !pip && !paused && (
         <>
           {list && (
@@ -473,7 +502,10 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
                       >
                         Маркер · {m.name}
                         {m.role === 'corpse' ? ' †' : ''}
-                        <small>{Math.round(distanceTo(m))} м</small>
+                        <small>
+                          {m.activity && m.activity + ' · '}
+                          {Math.round(distanceTo(m))} м
+                        </small>
                       </button>
                     ))}
                   <button className="back" onClick={() => showList(false)}>
@@ -491,7 +523,8 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
                 </>
               ) : (
                 <>
-                  <RadioTower /> {closest?.name || 'Пустошь'} · В сети {frame.online}
+                  <RadioTower /> {closest?.name || 'Пустошь'} · В сети {frame.online} ·{' '}
+                  {clockText(frame.time)}
                 </>
               )}
             </div>
@@ -505,8 +538,10 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
                     transform: 'rotate(' + (Math.atan2(track.y - p.y, track.x - p.x) + 0.78) + 'rad)',
                   }}
                 />{' '}
-                {pin ? sites.find((s) => s.x === pin.x && s.y === pin.y)?.name || 'Метка' : q.title} ·{' '}
-                {Math.round(distance(track, p))} м
+                {pin
+                  ? contact?.name || sites.find((s) => s.x === pin.x && s.y === pin.y)?.name || 'Метка'
+                  : q.title}{' '}
+                · {Math.round(distance(track, p))} м
               </button>
             )}
             {(p.rad >= 1 || frame.danger) && (
@@ -575,10 +610,28 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
               </b>
             </button>
           </div>
+          {!isModal && (
+            <TouchControls
+              move={(v) => {
+                stick.current = v
+                if (v) stop()
+              }}
+              fire={(held) => {
+                firing.current = held
+                if (held) send({ type: 'fire' })
+              }}
+              reload={() => send({ type: 'use', item: 'ammo' })}
+              heal={() => send({ type: 'use', item: 'med' })}
+              aim={() => engage(near.find(enemy))}
+              ready={near.some(enemy)}
+              heals={p.bag.med}
+            />
+          )}
           <div className="hud-center">
             {active && (
               <button className="interact" onClick={() => engage(active)}>
-                E) {action(active)}
+                <span className="key-hint">E) </span>
+                {action(active)}
                 <br />
                 <strong>{active.name}</strong>
               </button>
@@ -592,7 +645,7 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
               <button aria-label="Карта" title="Карта [M]" onClick={() => showPip(2)}>
                 <MapIcon />
               </button>
-              <button onClick={() => showPip()}>
+              <button className="open-pip" onClick={() => showPip()}>
                 <Monitor /> Пип-Бой <small>Tab</small>
               </button>
               <button aria-label="Прицел" title="V.A.T.S. [V]" onClick={() => engage(near.find(enemy))}>
@@ -678,11 +731,12 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
       )}
       {pip && (
         <PipBoy
+          frame={frame}
           p={p}
           send={send}
           close={() => open(null)}
           initial={pip}
-          pin={pin}
+          pin={contact ?? pin}
           mark={(m) => {
             mark(m)
             if (m) flash('Метка установлена')

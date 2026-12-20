@@ -15,7 +15,8 @@ import {
   Pause,
   Play,
 } from 'lucide-react'
-import { type Character, type Point, clamp, distance } from '../../../packages/shared'
+import { clockText, locals } from '../../../packages/content/locals'
+import { type Frame, type Character, type Point, clamp, distance } from '../../../packages/shared'
 import { arrival, archive } from '../../../packages/content/story'
 import { stats, effects, perks, goods, itemKeys, type Item } from '../../../packages/content'
 import { weight, capacity, isWeapon, isSuit, condition, protection } from '../../../packages/inventory'
@@ -29,7 +30,7 @@ import './terminal.css'
 const tabs = [
   ['Статус', 'S.P.E.C.I.A.L.', 'Навыки', 'Способности', 'Общая'],
   ['Оружие', 'Броня', 'Помощь', 'Разное', 'Сборка'],
-  ['Карта', 'Задания', 'Радио', 'История', 'Справочник'],
+  ['Карта', 'Задания', 'Радио', 'История', 'Справочник', 'Люди'],
 ]
 type Send = (c: Command) => void
 type NavigationState = { pin: Point | null; mark: (point: Point | null) => void }
@@ -348,18 +349,68 @@ function Inventory({ p, sub, send }: { p: Character; sub: number; send: Send }) 
 export function category(k: Item) {
   return isWeapon(k) ? 0 : isSuit(k) ? 1 : ['food', 'water', 'med', 'rad'].includes(k) ? 2 : 3
 }
+function People({ frame, mark }: { frame: Frame; mark: NavigationState['mark'] }) {
+  const [id, select] = useState('')
+  const entries = frame.contacts
+  const person = entries.find((c) => c.id === id) ?? entries[0]
+  if (!person)
+    return (
+      <div className="scroll">
+        <h3>Знакомые</h3>
+        <p>Здесь появятся люди, с которыми вы говорили. Начните со связистки Миры Лис на Перегоне.</p>
+      </div>
+    )
+  const story = locals[person.id]
+  return (
+    <div className="people">
+      <div className="scroll">
+        {entries.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => select(c.id)}
+            className={'wide ' + (c.id === person.id ? 'sel' : '')}
+          >
+            {c.name}
+            <small>{locals[c.id]?.job ?? c.role}</small>
+          </button>
+        ))}
+      </div>
+      <div className="scroll" key={person.id}>
+        <h3>
+          {person.name} · {clockText(frame.time)}
+        </h3>
+        <p>{person.activity}</p>
+        <button className="boxed" onClick={() => mark(person)}>
+          <MapPin /> Следить · {Math.round(distance(person, frame.me))} м
+        </button>
+        <p>Разговоров с вами · {person.visits}</p>
+        {story && (
+          <>
+            <p>{story.bio}</p>
+            <p>Цель · {story.wish}</p>
+          </>
+        )}
+        <h3>Последние события</h3>
+        {person.events.map((event, i) => (
+          <p key={i}>{event}</p>
+        ))}
+      </div>
+    </div>
+  )
+}
 export default function PipBoy({
+  frame,
   p,
   send,
   initial,
   close,
   mark,
   pin,
-}: { p: Character; send: Send; initial: number[]; close: () => void } & NavigationState) {
+}: { frame: Frame; p: Character; send: Send; initial: number[]; close: () => void } & NavigationState) {
   const [main, page] = useState(initial[0]),
     [sub, tab] = useState(initial[1])
   const [station, tune] = useState(radio())
-  const quest = objective(p)
+  const quest = objective(p, frame.near)
   function panel(): ReactNode {
     if (main === 1) return <Inventory key={sub} p={p} sub={sub} send={send} />
     if (main === 0)
@@ -504,6 +555,16 @@ export default function PipBoy({
             ))}
           </div>
         )
+      case 5:
+        return (
+          <People
+            frame={frame}
+            mark={(m) => {
+              mark(m)
+              tab(0)
+            }}
+          />
+        )
       default:
         return (
           <div className="scroll">
@@ -517,7 +578,9 @@ export default function PipBoy({
             ))}
             <h3>Управление</h3>
             <p>
-              WASD или стрелки — идти. Shift — бежать. На сенсорном экране коснитесь точки назначения.
+              WASD или стрелки — идти. Shift — бежать. Коснитесь точки назначения или ведите левый
+              джойстик. Для бега тяните за край круга. Справа удерживайте прицел для огня. Круговая
+              стрелка перезаряжает оружие, плюс применяет аптечку.
             </p>
             <p>
               Нажмите E вблизи маркера или выберите его на карте. Жёлтый ромб ведёт к цели, красный крест

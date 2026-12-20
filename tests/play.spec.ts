@@ -51,7 +51,13 @@ test('from title to dialogue, inventory, radio, map, save and reload', async ({ 
   await button(page, 'Радио').click()
   await page.getByText('Ночная линия', { exact: false }).click()
   await expect(page.getByText('Сигнал с восточной линии.', { exact: false })).toBeVisible()
+  await button(page, 'Люди').click()
+  await expect(page.locator('.people')).toContainText('Мира Лис')
+  await shot(page, 'people')
+  await page.getByRole('button', { name: /Следить/ }).click()
+  await expect(page.locator('.atlas')).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(page.locator('.bearing')).toContainText('Мира Лис')
   await page.keyboard.press('F5')
   await expect(page.getByText('Игра сохранена')).toBeVisible()
   await page.reload()
@@ -170,4 +176,51 @@ test('inspect remains, transfer both ways, take all and reopen the saved invento
   await button(page, 'Броня').click()
   await button(page, 'Кожаная броня').click()
   await expect(page.locator('.detail')).toContainText('ССТ 43')
+})
+test.describe('touch play', () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+  })
+  test('touch dialogue, rotating the map, running and firing without a keyboard', async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (err) => errors.push(err.message))
+    await enter(page, 'Полдень')
+    await page.locator('.interact').tap()
+    await expect(page.locator('.speaker')).toContainText('Мира')
+    await shot(page, 'phone-talk')
+    await page.getByText('Доберусь до мачты.', { exact: false }).tap()
+    await page.locator('.open-pip').tap()
+    await button(page, 'ИНФО').tap()
+    await button(page, 'Люди').tap()
+    await expect(page.locator('.people')).toContainText('Мира')
+    await shot(page, 'phone-people')
+    await button(page, 'Закрыть Пип-Бой').tap()
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(page.locator('.stick')).toBeVisible()
+    await shot(page, 'landscape')
+    const session = await page.context().newCDPSession(page)
+    const pad = (await page.locator('.stick').boundingBox())!
+    const start = { x: pad.x + pad.width / 2, y: pad.y + pad.height / 2, id: 1 }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] })
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ ...start, y: start.y + pad.height / 2 }],
+    })
+    await expect(page.locator('.vitals.right .gauge small')).not.toHaveText('85')
+    await expect(page.locator('.interact').filter({ hasText: 'Мира' })).toHaveCount(0)
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(page.locator('.stick')).not.toHaveAttribute('style', /translate/)
+    await page.getByRole('button', { name: 'Вести огонь' }).tap()
+    await expect(page.getByRole('status')).toBeVisible()
+    await page.setViewportSize({ width: 320, height: 568 })
+    await expect(page.locator('.stick')).toBeVisible()
+    await shot(page, 'tiny')
+    await page.locator('.open-pip').tap()
+    await expect(page.locator('.screen')).toBeVisible()
+    await button(page, 'Закрыть Пип-Бой').tap()
+    expect(errors).toEqual([])
+  })
 })
