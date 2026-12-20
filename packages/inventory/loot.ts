@@ -12,6 +12,9 @@ export function remains(source: Point & { name: string }, id: string): Actor {
         wear: { leather: 57, hunting: 34 },
       }
     : { bag: { ...emptyBag(), cloth: 2, food: 1, scrap: 1 }, wear: {} }
+  if (source.name.includes('Робот')) Object.assign(loot.bag, { scrap: 4, gel: 2, ammo: 2 })
+  if (/мутант/i.test(source.name)) Object.assign(loot.bag, { stim: 1, ammo: 3, beans: 1 })
+  if (source.name.includes('гуль')) Object.assign(loot.bag, { serum: 1, roll: 2 })
   const home = { x: source.x, y: source.y }
   return {
     ...home,

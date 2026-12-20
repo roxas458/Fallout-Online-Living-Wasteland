@@ -8,6 +8,9 @@ export const recipes: Recipe[] = [
   { cost: { scrap: 2 }, result: 'ammo' },
   { cost: { scrap: 1 } },
   { cost: { scrap: 1, cloth: 1 } },
+  { cost: { med: 1, cloth: 1 }, result: 'stim' },
+  { cost: { water: 1, food: 1 }, result: 'soup' },
+  { cost: { cloth: 1 }, result: 'roll' },
 ]
 export const materials = (r: Recipe) =>
   itemKeys
@@ -30,6 +33,9 @@ export function make(p: Character, i: number) {
     p.bag[r.result]++
     return 'Собрано — ' + goods[r.result].name
   }
-  p.wear[k] = Math.max(0, (p.wear[k] || 0) - 35)
+  p.wear[k] = Math.max(
+    0,
+    (p.wear[k] || 0) - 35 - (p.tags.includes(4) ? 30 : 0) - (p.allegiance === 'Медный круг' ? 15 : 0),
+  )
   return 'Ремонт выполнен.'
 }

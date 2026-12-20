@@ -48,6 +48,7 @@ describe('Resident routines', () => {
         faction: factions[0],
         color: colors[0],
       })!
+      p.room = undefined
       const q = w.join(p, () => {})
       const npc = w.people.get('runner')!
       Object.assign(p, npc.home)

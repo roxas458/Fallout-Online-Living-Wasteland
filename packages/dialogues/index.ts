@@ -1,23 +1,29 @@
+import { extraDialog, extraOptions, extraReply, greeting } from '../quests/valley'
+import { apCost } from '../combat'
 import { locals } from '../content/locals'
 import { weapons } from '../content/gear'
 import { log, reward } from '../character'
-import { roles } from '../content'
+import { roles, goods, type Item } from '../content'
 import { chances, zones } from '../combat'
+import { roomById } from '../world/interiors'
 import type { Actor } from '../alife'
 import type { Bag, Character, Dialog, Option } from '../shared'
 import { weight, capacity } from '../inventory'
 
 const choice = (id: string, label: string, locked = false): Option => ({ id, label, locked })
 export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
+  const special = extraDialog(p, a, node)
+  if (special) return special
   const who = locals[a.id]
   const title = a.name + ' · ' + (who?.job || (a.role === 'player' ? 'Странник' : roles[a.role]))
-  const history = p.contacts[a.id]
-  const known = history?.visits > 1 && node === 'root' && a.day
-  const story = who && node === 'root' ? [choice('about', 'Расскажи о себе.')] : []
+  const story =
+    a.day && node === 'root'
+      ? [...extraOptions(p, a), choice(who ? 'about' : 'bio', 'Расскажи о себе.')]
+      : []
   const say = (body: string, ...options: Option[]): Dialog => ({
     npc: a.id,
     title,
-    body: known ? 'Снова ты, ' + p.name + '? ' + body : body,
+    body: a.day && node === 'root' ? greeting(p, a, body) : body,
     options: [...options, ...story, choice('bye', 'Завершить разговор')],
   })
   const back = choice('root', 'Вернуться')
@@ -28,7 +34,7 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
     return {
       npc: a.id,
       title: 'V.A.T.S. · ' + a.name,
-      body: 'Куда целиться? Выстрел стоит ' + weapons[p.weapon].ap + ' ОД.',
+      body: 'Куда целиться? Выстрел стоит ' + apCost(p) + ' ОД.',
       target,
       options: [
         ...zones.map((part, i) => {
@@ -113,6 +119,14 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
     }
     return say(greetings[a.id], choice('rumor', 'Что слышно в округе?'))
   }
+  if (node === 'root' && ['wander0', 'wander1', 'wander2'].includes(a.id))
+    return say(
+      a.id === 'wander0'
+        ? 'Тише. В каждом городе тишина звучит по-разному. Слышишь шёпот под асфальтом?'
+        : a.id === 'wander1'
+          ? 'Нет, я не кусаюсь. Кожа сошла ещё в семьдесят седьмом. Диплом у меня, между прочим, с отличием.'
+          : 'Видишь эту железку? Мы с ней проехали весь Нью-Мексико. Боюсь, голос у неё теперь остался только на плёнке.',
+    )
   if (a.role === 'settler' && a.id !== 'runner' && node !== 'rumor')
     return say(
       p.gate === 'free'
@@ -138,7 +152,11 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
       return say(
         'Слышишь щелчки? Третий день мачта на востоке стучит, как часы. А голоса нет. Сходишь туда с моим кодом?',
         choice('why', 'Кого вы ждёте в эфире?'),
-        choice('secret', '[Интеллект 6] Так щёлкает переключатель каналов.', p.special[4] < 6),
+        choice(
+          'secret',
+          '[Интеллект 6 или Наука] Так щёлкает переключатель каналов.',
+          p.special[4] < 6 && !p.tags.includes(5),
+        ),
         choice('accept', 'Доберусь до мачты. Говорите код.'),
       )
     if (p.relay === 'accepted')
@@ -161,6 +179,11 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
     )
   }
   if (a.role === 'trader') {
+    if (a.name === 'Собиратель эха' && node === 'root')
+      return say(
+        'Твоя тень отстаёт на два шага. Знаешь, что это значит? Тебя кто-то перемотал. Я меняю эхо на крышки. А иногда и на еду.',
+        choice('shop', 'Показать товары.'),
+      )
     if (node === 'shop')
       return { ...say('Цена за единицу. Остатки на складе общие для всех путников.', back), shop: stock }
     if (node === 'rumor')
@@ -168,14 +191,35 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
         'За старым депо слева от дороги стоит ящик. Не подходи слишком близко к псу. Зубов у него больше, чем у меня патронов.',
         back,
       )
+    const market: Record<string, string> = {
+      npcbelen:
+        'Раньше в этом зале проверяли билеты. Теперь я показываю кино прямо на стене. На первый ряд мест уже нет.',
+      npcbernalillo:
+        'У меня на карте есть даже ходы под шахтами. Но в темноте не разглядеть ни одной метки.',
+      npcmadrid: 'Здесь часы спешат на одну смену. Горняки уже неделю не могут выбраться к своим.',
+      npcsanta:
+        'По закону я должен опечатать этот рынок. Правда, закон до сих пор записан на перфокартах.',
+      npcmoriarty:
+        'Добро пожаловать на полосу. Последний рейс отменили сто двадцать лет назад. А огни всё горят.',
+    }
     return say(
-      p.faction === 'Союз караванов'
-        ? 'Наш человек! Что берём со склада?'
-        : 'Пока дорога открыта, воду продаю по старой цене. Посмотрим, с чем ты пришёл?',
+      market[a.id] ||
+        (p.faction === 'Союз караванов'
+          ? 'Наш человек! Что берём со склада?'
+          : 'Пока дорога открыта, воду продаю по старой цене. Посмотрим, с чем ты пришёл?'),
       choice('shop', 'Показать товары.'),
       choice('rumor', 'Где найти припасы?'),
     )
   }
+  if (a.name === 'Фельдшер Пыль')
+    return say(
+      'Флягу оставь себе. Я лечу всех, кто ещё держится на ногах.',
+      choice(
+        'heal',
+        'Вывести радиацию и зашить раны · 15 кр.',
+        p.caps < 15 || (p.hp === p.maxHp && !p.rad),
+      ),
+    )
   if (a.role === 'medic' && a.id !== 'doctor')
     return say(
       'Могу обработать раны и снять облучение.',
@@ -216,14 +260,16 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
     choice('rumor', 'Что за свечение на горизонте?'),
     choice(
       'route',
-      '[Харизма 6 или Смотрители] Где ваш запасной склад?',
-      p.special[3] < 6 && p.faction !== 'Смотрители',
+      '[Харизма 6, Красноречие или Смотрители] Где ваш запасной склад?',
+      !p.tags.includes(8) && p.special[3] < 6 && p.faction !== 'Смотрители',
     ),
   )
 }
 
 // Options are regenerated from authoritative state before this reducer runs.
 export function reply(p: Character, a: Actor, id: string) {
+  const extra = extraReply(p, a, id)
+  if (extra) return extra
   switch (id) {
     case 'filters':
       p.gate = 'filters'
@@ -273,13 +319,22 @@ export function reply(p: Character, a: Actor, id: string) {
       p.caps -= 15
       return log(p, 'Вега завершила лечение.')
     case 'loot':
-      if (weight(p) + 1.5 + (p.special[6] >= 6 ? 0.8 : 0) > capacity(p))
+      const supplies: Item[][] = [
+        ['ammo', 'roll', 'food'],
+        ['scrap', 'scrap', 'gel'],
+        ['serum', 'med', 'stim'],
+        ['water', 'tea', 'beans'],
+      ]
+      const loot: Item[] = a.room
+        ? [...supplies[roomById.get(a.room)!.skin]]
+        : ['scrap', 'cloth', 'water']
+      if (p.special[6] >= 6) loot.push('scrap')
+      if (p.tags.includes(12)) loot.push('ammo')
+      if (weight(p) + loot.reduce((total, k) => total + goods[k].weight, 0) > capacity(p) + 0.001)
         return 'Освободите место в рюкзаке.'
       p.opened.push(a.id)
-      p.bag.scrap += p.special[6] >= 6 ? 2 : 1
-      p.bag.cloth++
-      p.bag.water++
+      for (const k of loot) p.bag[k]++
       reward(p, 15, 0, 0)
-      return log(p, 'Взяты вода, ткань и металл. +15 опыта.')
+      return log(p, 'Добыча · ' + loot.map((k) => goods[k].name).join(', ') + ' · +15 опыта')
   }
 }

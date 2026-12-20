@@ -1,3 +1,4 @@
+import { seed } from '../world'
 import { clockMinutes, clockText, locals } from '../content/locals'
 import { distance, type Bag, type Point, type Character } from '../shared'
 import { lineClear, blocked, MOVEMENT_SCALE } from '../world'
@@ -75,6 +76,7 @@ function destination(a: Actor, time: number): Stop {
   const night = minute >= 1320 || minute < 360
   const route = routes[a.id]
   if (night && a.role !== 'guard') return [x, y, 'Отдыхает до рассвета']
+  if (a.bearing !== undefined) return travelStop(a, time)
   if (route) return route[a.day!.phase % route.length]
   if (minute >= 720 && minute < 810) return [x - 38, y + 65, 'Обедает у костра']
   if (minute >= 1080 && minute < 1200) return [x + 55, y + 23, 'Встречается с соседями']
@@ -177,6 +179,10 @@ export function resident(
     return
   }
   const danger = threats.find((t) => t.hp > 0 && distance(t, a) < (a.role === 'guard' ? 188 : 126))
+  if (danger && a.role !== 'guard' && time >= a.cooldown && lineClear(a, danger)) {
+    a.cooldown = time + 3.4
+    defend(a, danger)
+  }
   if (danger) {
     if (a.role === 'guard') {
       a.activity = 'Защищает пост'
@@ -220,10 +226,25 @@ export function resident(
     workStop(a, stock, time, people, report)
 }
 export function remember(a: Actor, p: Character, time: number) {
-  if (!a.day) return
+  if (!a.day || a.id.startsWith('road:')) return
   const contact = p.contacts[a.id] ?? { name: a.name, visits: 0 }
   contact.visits++
-  p.contacts[a.id] = contact
+  p.contacts[a.id] = { ...contact, at: { x: Math.round(a.x), y: Math.round(a.y) } }
   a.day.visits++
   if (locals[a.id]) logLife(a, time, 'Разговор с путником.')
+}
+
+function travelStop(a: Actor, time: number): [number, number, string] {
+  const { x, y } = a.home
+  const day = Math.floor(time / 720)
+  const rng = seed(day + x, y)
+  const theta = a.bearing ?? rng() * Math.PI * 2
+  const length = 145 + Math.round(115 * rng())
+  const forward = Math.floor((time + Math.abs(x)) / 37) % 2 === 0
+  const d = forward ? length : -length
+  return [
+    x + Math.round(d * Math.cos(theta)),
+    y + Math.round(d * Math.sin(theta)),
+    forward ? 'Идёт с караваном' : 'Проверяет обочину',
+  ]
 }

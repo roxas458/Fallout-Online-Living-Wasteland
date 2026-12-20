@@ -1,3 +1,6 @@
+import { rooms } from '../world/interiors'
+import { accessible } from '../world/navigation'
+import { roads, seed } from '../world'
 import { extraLocals, locals } from '../content/locals'
 import { fresh, civilian, type Routine } from './routines'
 import { protection, degrade } from '../inventory'
@@ -5,6 +8,8 @@ import { distance, type Character, type Marker, type Point } from '../shared'
 import { advance, sites, lineClear, MOVEMENT_SCALE } from '../world'
 import type { Role } from '../content'
 export interface Actor extends Marker {
+  bearing?: number
+  squad?: string
   day?: Routine
   path?: Point[]
   goal?: Point
@@ -16,6 +21,8 @@ export interface Actor extends Marker {
   cooldown: number
 }
 const colors = {
+  door: '#ffd37c',
+  terminal: '#5afff2',
   guide: '#ffe080',
   trader: '#75e5ff',
   medic: '#bbffcb',
@@ -29,7 +36,18 @@ const colors = {
 export function population() {
   const actors: Actor[] = []
   function spawn(id: string, name: string, role: Role, x: number, y: number, speed = 0) {
-    const hp = role === 'enemy' ? 65 : 100
+    const hp =
+      role === 'enemy'
+        ? name.toLowerCase().includes('мутант')
+          ? 275
+          : name.includes('Робот')
+            ? 205
+            : name === 'Рейдер'
+              ? 155
+              : name.includes('гуль')
+                ? 142
+                : 120
+        : 100
     actors.push({
       id,
       name,
@@ -39,7 +57,7 @@ export function population() {
       speed,
       hp,
       maxHp: hp,
-      ranged: name === 'Рейдер',
+      ranged: name === 'Рейдер' || name.includes('Робот') || name.includes('стрелок'),
       angle: 0,
       color: colors[role],
       faction: role === 'guard' ? 'Смотрители' : role === 'trader' ? 'Союз караванов' : '',
@@ -61,17 +79,32 @@ export function population() {
   spawn('skitter', 'Шипоспин', 'enemy', 424, 291, 20)
   spawn('runner', 'Лада Скок', 'settler', -210, 6, 36)
   for (const s of sites.slice(2)) {
-    spawn('box' + s.id, 'Тайник · ' + s.name, 'stash', s.x, s.y)
-    if (s.kind === 'camp' || s.kind === 'town')
+    const box = accessible({ x: s.x + 72, y: s.y + 34 })
+    spawn('box' + s.id, 'Тайник · ' + s.name, 'stash', box.x, box.y)
+    if (s.kind === 'camp' || s.kind === 'town' || s.kind === 'post')
       spawn(
         'npc' + s.id,
-        s.kind === 'camp' ? 'Проводник' : 'Караванщик',
-        s.kind === 'camp' ? 'settler' : 'trader',
+        s.kind !== 'town' ? 'Проводник' : 'Караванщик',
+        s.kind !== 'town' ? 'settler' : 'trader',
         s.x + 28,
         s.y - 64,
         11,
       )
-    else spawn('e' + s.id, s.kind === 'rad' ? 'Солевик' : 'Шипоспин', 'enemy', s.x + 48, s.y - 138, 24)
+    else
+      spawn(
+        'e' + s.id,
+        s.kind === 'rad'
+          ? 'Дикий гуль'
+          : Math.abs(s.x) % 3 === 1
+            ? 'Супермутант'
+            : Math.abs(s.x) % 3 === 2
+              ? 'Робот-страж'
+              : 'Шипоспин',
+        'enemy',
+        s.x + 48,
+        s.y - 138,
+        24,
+      )
   }
   const names = [
     'Рубен',
@@ -138,9 +171,10 @@ export function population() {
     return names[i % names.length] + ' ' + family[Math.floor(i / names.length) % family.length]
   }
   for (const s of sites.slice(2)) {
-    if (s.kind === 'town' || s.kind === 'camp') {
-      spawn('guard' + s.id, citizen(), 'guard', s.x - 94, s.y - 24, 28)
-      spawn('folk' + s.id, citizen(), 'settler', s.x + 158, s.y - 40, 18)
+    if (s.kind === 'town' || s.kind === 'camp' || s.kind === 'post') {
+      if (s.kind !== 'post' || s.x % 2 === 0)
+        spawn('guard' + s.id, citizen(), 'guard', s.x - 94, s.y - 24, 28)
+      if (s.kind !== 'post') spawn('folk' + s.id, citizen(), 'settler', s.x + 158, s.y - 40, 18)
       if (s.kind === 'town') {
         spawn('med' + s.id, citizen(), 'medic', s.x - 154, s.y + 154, 19)
         spawn('folk2' + s.id, citizen(), 'settler', s.x + 8, s.y + 189, 48)
@@ -155,6 +189,79 @@ export function population() {
       if (a.name === 'Караванщик' || a.name === 'Проводник') a.name = citizen()
       a.day = fresh()
     }
+  // Keep the settlement workers named, with their own routes and jobs.
+  for (const [id, name] of Object.entries({
+    npcbernalillo: 'Картограф Берналильо',
+    npcbelen: 'Киномеханик Белена',
+    npcsanta: 'Судья Санта-Фе',
+    npcmadrid: 'Смотритель Мадрида',
+    npcmoriarty: 'Диспетчер Мориарти',
+  })) {
+    const actor = actors.find((a) => a.id === id)
+    if (actor) actor.name = name
+  }
+  const rng = seed(47, 2197)
+  const arrivals = ['Слушатель', 'Доктор Дым', 'Механик Мэй']
+  for (let i = 0; i < 42; i++) {
+    const [a, b] = roads[i < 3 ? [0, 1, 2][i] : Math.floor(rng() * roads.length)]
+    const t = 0.42 + rng() * 0.16
+    const goal = accessible({
+      x: Math.round(a.x + (b.x - a.x) * t),
+      y: Math.round(a.y + (b.y - a.y) * t),
+    })
+    spawn(
+      'wander' + i,
+      arrivals[i] || citizen(),
+      i > 2 && i % 5 === 0 ? 'trader' : 'settler',
+      goal.x,
+      goal.y,
+      24,
+    )
+    const actor = actors.at(-1)!
+    actor.day = fresh()
+    if (i >= 3) actor.bearing = Math.atan2(b.y - a.y, b.x - a.x)
+    actor.faction = i === 1 ? 'Пепельные' : 'Странники'
+  }
+  for (const a of actors.filter((a) => a.role === 'enemy')) {
+    a.squad = a.id
+    a.faction = a.name.includes('гуль')
+      ? 'Одичавшие'
+      : a.name.includes('Робот')
+        ? 'Автодозор'
+        : a.name === 'Рейдер'
+          ? 'Соляные псы'
+          : 'Стая'
+    for (let i = 1; i <= (a.maxHp >= 200 ? 2 : 1); i++) {
+      const point = accessible({ x: a.x + 68 * i * Math.sign(a.x), y: a.y + (i % 2 ? -58 : 67) })
+      spawn(
+        a.id + '-pack' + i,
+        a.name === 'Супермутант' ? 'Мутант-стрелок' : a.name,
+        'enemy',
+        point.x,
+        point.y,
+        22,
+      )
+      Object.assign(actors.at(-1)!, { squad: a.id, faction: a.faction })
+    }
+  }
+  for (const a of actors)
+    if (a.speed) {
+      const clean = accessible(a.home)
+      a.home = clean
+      Object.assign(a, clean)
+    }
+  for (const r of rooms) {
+    spawn('door:' + r.id, r.name, 'door', r.x, r.y)
+    spawn('exit:' + r.id, 'Выход', 'door', 0, 150)
+    actors.at(-1)!.room = r.id
+    const reverse = r.skin === 2 || r.skin === 3
+    spawn('term:' + r.id, 'Терминал', 'terminal', reverse ? 180 : -180, r.skin === 2 ? 52 : -70)
+    actors.at(-1)!.room = r.id
+    spawn('locker:' + r.id, 'Шкаф снабжения', 'stash', reverse ? -195 : 195, r.skin === 3 ? -64 : 24)
+    actors.at(-1)!.room = r.id
+  }
+  spawn('warden', 'Нора Марин', 'guide', 58, -39)
+  actors.at(-1)!.room = 'vault'
   return actors
 }
 export function live(
@@ -182,7 +289,7 @@ export function live(
   if (
     nearest &&
     actor.role === 'enemy' &&
-    distance(nearest, actor) < (actor.ranged ? 300 : 210) &&
+    distance(nearest, actor) < (actor.ranged ? 300 : 210) * (nearest.tags.includes(7) ? 0.7 : 1) &&
     distance(nearest, h) < 360
   ) {
     const d = distance(nearest, actor)
@@ -228,6 +335,7 @@ export function marker({
   color,
   faction,
   activity,
+  room,
 }: Marker): Marker {
-  return { id, x, y, role, name, hp, maxHp, angle, color, faction, activity }
+  return { id, x, y, role, name, hp, maxHp, angle, color, faction, activity, room }
 }

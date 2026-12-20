@@ -3,10 +3,31 @@ import { goods, itemKeys, type Item } from '../content'
 import type { Character } from '../shared'
 export const weight = (p: Character) =>
   Math.round(itemKeys.reduce((n, k) => n + p.bag[k] * goods[k].weight, 0) * 10) / 10
-export const capacity = (p: Character) => 22 + p.special[0] * 4
+export const capacity = (p: Character) => 22 + p.special[0] * 4 + (p.perks.includes(3) ? 12 : 0)
 export function use(p: Character, k: Item) {
   if (!p.bag[k]) return 'Предмет закончился.'
   switch (k) {
+    case 'serum':
+      if (!p.rad && p.hp === p.maxHp) return 'Лечение не нужно.'
+      p.rad = Math.max(0, p.rad - 65)
+      p.hp = Math.min(p.maxHp, p.hp + 10)
+      break
+    case 'gel':
+      if (p.ap === p.maxAp) return 'ОД полны.'
+      p.ap = Math.min(p.maxAp, p.ap + 55)
+      break
+    case 'stim':
+    case 'roll':
+      if (p.hp === p.maxHp) return 'Здоровье в норме.'
+      p.hp = Math.min(p.maxHp, p.hp + (k === 'stim' ? 65 : 20))
+      break
+    case 'tea':
+    case 'beans':
+    case 'soup':
+      p.hp = Math.min(p.maxHp, p.hp + (k === 'tea' ? 10 : k === 'beans' ? 15 : 0))
+      p.thirst = Math.max(0, p.thirst - (k === 'beans' ? 0 : k === 'tea' ? 30 : 35))
+      p.hunger = Math.max(0, p.hunger - (k === 'tea' ? 0 : k === 'beans' ? 60 : 50))
+      break
     case 'water':
       if (!p.thirst) return 'Жажды нет.'
       p.thirst = Math.max(0, p.thirst - 40)
@@ -17,7 +38,10 @@ export function use(p: Character, k: Item) {
       break
     case 'med':
       if (p.hp === p.maxHp) return 'Здоровье в норме.'
-      p.hp = Math.min(p.maxHp, p.hp + 30 + p.special[4] * 3)
+      p.hp = Math.min(
+        p.maxHp,
+        p.hp + 30 + p.special[4] * 3 + (p.tags.includes(3) ? 18 : 0) + (p.perks.includes(7) ? 20 : 0),
+      )
       break
     case 'rad':
       if (!p.rad) return 'Облучения нет.'

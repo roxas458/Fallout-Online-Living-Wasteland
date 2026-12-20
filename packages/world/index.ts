@@ -1,3 +1,4 @@
+import { cityBlocks } from './cityBlocks'
 import { districts } from '../content/story'
 import { clamp, distance, type Point } from '../shared'
 export const LIMIT = 16384
@@ -14,17 +15,35 @@ export const seed = (a: number, b: number) => {
 }
 export const cell = (n: number) => Math.floor(n / CHUNK)
 export const key = (a: number, b: number) => a + ',' + b
-export type Site = Point & { id: string; name: string; kind: 'town' | 'ruin' | 'rad' | 'tower' | 'camp' }
+export type Site = Point & {
+  id: string
+  name: string
+  kind: 'town' | 'ruin' | 'rad' | 'tower' | 'camp' | 'post'
+}
 export const sites: Site[] = [
   { id: 'home', name: 'Перегон', kind: 'town', x: 0, y: 0 },
   { id: 'tower', name: 'Мачта № 7', kind: 'tower', x: 632, y: -232 },
   { id: 'depot', name: 'Старое депо', kind: 'ruin', x: -715, y: 130 },
   { id: 'leak', name: 'Разлом', kind: 'rad', x: 670, y: 490 },
-  { id: 'well', name: 'Сухой колодец', kind: 'camp', x: 55, y: -1040 },
-  { id: 'mill', name: 'Комбинат', kind: 'town', x: -1070, y: -960 },
-  { id: 'lock', name: 'Шлюз 12', kind: 'camp', x: -230, y: 1140 },
+  { id: 'well', name: 'Сухой колодец', kind: 'post', x: 55, y: -1040 },
+  { id: 'mill', name: 'Комбинат', kind: 'post', x: -1070, y: -960 },
+  { id: 'lock', name: 'Шлюз 12', kind: 'post', x: -230, y: 1140 },
 ]
-const names = [
+export const cities: Site[] = [
+  { id: 'bernalillo', name: 'Берналильо', x: -3880, y: -7180, kind: 'town' },
+  { id: 'belen', name: 'Белен', x: -2650, y: 8640, kind: 'town' },
+  { id: 'santa', name: 'Санта-Фе', x: 6110, y: -12530, kind: 'town' },
+  { id: 'madrid', name: 'Мадрид', x: 8660, y: -6570, kind: 'town' },
+  { id: 'moriarty', name: 'Мориарти', x: 12740, y: 1320, kind: 'town' },
+]
+sites.push(...cities)
+const settled = (s: Site) => s.kind === 'town' || s.kind === 'camp'
+const place = (s: Site) => {
+  if (settled(s) && sites.some((o) => settled(o) && distance(s, o) < 2650)) s.kind = 'post'
+  sites.push(s)
+}
+for (const [i, [name, x, y, kind]] of districts.entries()) place({ name, x, y, kind, id: 'abq' + i })
+const types = [
   'Карьер',
   'Станция',
   'Блокпост',
@@ -37,52 +56,74 @@ const names = [
   'Склад',
   'Котлован',
   'Резервуар',
+  'Каньон',
+  'Лагерь',
+  'Участок',
+  'Силос',
+]
+const calls = [
+  'Агат',
+  'Град',
+  'Вечер',
+  'Ласточка',
+  'Кварц',
+  'Факел',
+  'Зубр',
+  'Оазис',
+  'Буря',
+  'Моль',
+  'Орион',
+  'Гудок',
+  'Призрак',
+  'Кислород',
+  'Марс',
+  'Клык',
 ]
 for (let a = -7; a <= 7; a++)
   for (let b = -7; b <= 7; b++) {
     if (!a && !b) continue
-    const rng = seed(a, b),
-      i = Math.floor(rng() * names.length)
-    sites.push({
-      id: 's' + key(a, b),
-      x: a * 2048 + Math.round(rng() * 800 - 400),
-      y: b * 2048 + Math.round(rng() * 800 - 400),
-      name: names[i] + ' ' + (100 + sites.length),
-      kind: (['camp', 'town', 'ruin', 'rad', 'ruin'] as const)[Math.floor(rng() * 5)],
-    })
+    const rng = seed(a, b)
+    for (let tries = 0; tries < 24; tries++) {
+      const x = a * 2048 + Math.round(rng() * 1420 - 710),
+        y = b * 2048 + Math.round(rng() * 1420 - 710)
+      if (sites.some((s) => distance(s, { x, y }) < 1050)) continue
+      const n = (a + 7) * 15 + b + 7
+      place({
+        id: 's' + key(a, b),
+        x,
+        y,
+        name: types[(n * 13) % 16] + ' «' + calls[Math.floor(n / 16)] + '»',
+        kind: (['camp', 'town', 'ruin', 'rad', 'ruin'] as const)[Math.floor(rng() * 5)],
+      })
+      break
+    }
   }
-export const roads: [Point, Point][] = [
-  [sites[0], sites[1]],
-  [sites[0], sites[2]],
-  [sites[0], sites[4]],
-  [sites[0], sites[6]],
-  [sites[0], sites[3]],
-  [sites[2], sites[5]],
-  [sites[4], sites[5]],
-]
-for (const s of sites.slice(7)) {
-  const [a, b] = s.id.slice(1).split(',').map(Number)
-  for (const [x, y] of [
-    [a - 1, b],
-    [a, b - 1],
-  ]) {
-    const next = sites.find((t) => t.id === 's' + key(x, y))
-    if (next) roads.push([s, next])
-    else if (!x && !y) roads.push([s, a ? sites[a > 0 ? 1 : 2] : sites[b > 0 ? 6 : 4]])
-  }
+// Two nearest neighbours and a link toward the station make a connected, irregular road network.
+export const roads: [Point, Point][] = []
+const connected = new Set<string>()
+for (const s of [...sites].sort((a, b) => distance(a, sites[0]) - distance(b, sites[0]))) {
+  const others = sites.filter((o) => o !== s).sort((a, b) => distance(a, s) - distance(b, s))
+  const targets = new Set([
+    ...others.slice(0, 2),
+    others.find((o) => distance(o, sites[0]) < distance(s, sites[0])),
+  ])
+  if (s === sites[0]) for (const o of sites.slice(1, 7)) targets.add(o)
+  for (const other of targets)
+    if (other && !connected.has(other.id + '|' + s.id)) {
+      connected.add(s.id + '|' + other.id)
+      roads.push([s, other])
+    }
 }
-// Give the named districts distinct sites. Shift generic outposts out of their way.
-for (const [name, x, y, kind] of districts) {
-  const s = { name, x, y, kind, id: 'abq' + sites.length }
-  const closest = sites.slice().sort((a, b) => distance(s, a) - distance(s, b))[0]
-  if (distance(s, closest) < 490 && closest.id.startsWith('s')) {
-    const angle = Math.atan2(closest.y - y, closest.x - x)
-    closest.x = Math.round(x + Math.cos(angle) * 540)
-    closest.y = Math.round(y + Math.sin(angle) * 540)
-  }
-  sites.push(s)
-  roads.push([s, closest])
-}
+export const region = (x: number, y: number) =>
+  x < -5000
+    ? 'Базальтовое плато'
+    : y < -4300
+      ? 'Медные холмы'
+      : x > 4500
+        ? 'Предгорья Сандии'
+        : y > 3900
+          ? 'Белые солончаки'
+          : 'Долина Рио-Гранде'
 export const hazardous = (p: Point) => sites.some((s) => s.kind === 'rad' && distance(p, s) < 195)
 export type Prop = Point & { tile: number; size: number; angle: number }
 const decor: Prop[] = []
@@ -118,7 +159,33 @@ for (const s of sites) {
     add(3, -78, -290, 68, 1.56)
     continue
   }
+  if (cityBlocks[s.id]) {
+    for (const [tile, dx, dy, size, angle] of cityBlocks[s.id]) add(tile, x + dx, y + dy, size, angle)
+    continue
+  }
   const rand = seed(x, y)
+  const n =
+    s.kind === 'town' ? 10 : s.kind === 'camp' ? 6 : s.kind === 'post' ? 3 : Math.floor(rand() * 5)
+  for (let i = 0; i < n; i++) {
+    const angle = (i * 2 * Math.PI) / n + rand() * 0.45
+    const radius = 265 + rand() * 120
+    const xx = x + Math.cos(angle) * radius,
+      yy = y + Math.sin(angle) * radius
+    if (sites.every((o) => distance(o, { x: xx, y: yy }) > 210))
+      add(
+        s.kind === 'town'
+          ? [0, 1, 2, 6, 0][i % 5]
+          : s.kind === 'rad'
+            ? 5
+            : s.kind === 'camp'
+              ? 6
+              : [2, 4, 0, 3][i % 4],
+        xx,
+        yy,
+        74 + rand() * 93,
+        angle + Math.PI / 2,
+      )
+  }
   add(
     s.kind === 'town' ? 1 : s.kind === 'camp' ? 6 : s.kind === 'rad' ? 5 : 2,
     x - 118,
@@ -145,7 +212,8 @@ export function terrain(a: number, b: number) {
   for (let i = 0; i < 19; i++) {
     const x = x0 + r() * CHUNK,
       y = y0 + r() * CHUNK
-    if (sites.some((s) => distance({ x, y }, s) < (s.id === 'home' ? 452 : 240))) continue
+    if (sites.some((s) => distance({ x, y }, s) < (s.id === 'home' || cityBlocks[s.id] ? 452 : 240)))
+      continue
     const tile = r() < 0.05 ? 3 : r() < 0.32 ? 4 : 7
     list.push({ x, y, tile, size: tile === 3 ? 55 : 19 + r() * 68, angle: r() * Math.PI * 2 })
   }

@@ -6,6 +6,14 @@ export function createCharacter(id: string, spec: Creation): Character {
     ap = 50 + spec.special[5] * 5
   return {
     ...spec,
+    faction: 'Вольные',
+    portrait: spec.portrait ?? 0,
+    origin: spec.origin ?? 0,
+    survival: spec.survival ?? false,
+    tags: spec.tags ?? [3, 5, 8],
+    files: spec.origin === 2 ? ['home'] : [],
+    jobs: {},
+    room: 'vault',
     id,
     x: 0,
     y: 0,
@@ -24,10 +32,14 @@ export function createCharacter(id: string, spec: Creation): Character {
     bag: {
       ...emptyBag(),
       jacket: 1,
+      vault: 1,
+      stim: 1,
+      roll: 2,
+      tea: 1,
       compact: 1,
       water: 3,
       food: 2,
-      med: 2,
+      med: spec.origin === 1 ? 4 : 2,
       rad: 1,
       scrap: 3,
       cloth: 2,
@@ -42,8 +54,8 @@ export function createCharacter(id: string, spec: Creation): Character {
     relay: 'new',
     contract: 'new',
     rep: 0,
-    history: ['Вы прибыли на станцию «Перегон».'],
-    visited: ['home'],
+    history: ['Дежурный отсек Убежища 47. Слышен вызов матери.'],
+    visited: [],
     explored: [],
     opened: [],
     perks: [],
@@ -75,4 +87,9 @@ export function learn(p: Character, i: number) {
   }
   return log(p, 'Получена способность «' + perks[i].name + '».')
 }
-export const vision = (p: Character) => 520 + p.special[1] * 36 + (p.perks.includes(0) ? 120 : 0)
+export const vision = (p: Character) =>
+  520 +
+  (p.allegiance === 'Вольные' ? 100 : 0) +
+  (p.tags.includes(10) ? 100 : 0) +
+  p.special[1] * 36 +
+  (p.perks.includes(0) ? 120 : 0)

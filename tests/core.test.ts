@@ -17,6 +17,8 @@ function setup() {
   const w = new World(),
     p = createCharacter('1', spec),
     messages: Message[] = []
+  p.room = undefined
+  p.visited.push('home')
   const q = w.join(p, (m) => messages.push(m))
   return {
     p,
@@ -36,7 +38,7 @@ describe('Server rules', () => {
   })
   it('keeps spawn and objectives accessible, generates stable chunks', () => {
     expect(terrain(15, 9)).toEqual(terrain(15, 9))
-    expect(sites.length).toBe(255)
+    expect(sites.length).toBe(258)
     for (const site of sites) expect(blocked(site), site.name).toBe(false)
     expect(blocked({ x: -153, y: -124 })).toBe(true)
   })
@@ -68,6 +70,7 @@ describe('Server rules', () => {
   })
   it.each(['open', 'private'])('checks dialogue, distance and once-only reward for %s', (path) => {
     const { p, q, interact, answer } = setup()
+    p.tags = [3, 6, 8] // Intellect 5 without the Science specialty cannot decode the line.
     interact('relay')
     answer(path)
     expect(p.relay).toBe('new')
@@ -126,8 +129,8 @@ import { use, condition, protection } from '../packages/inventory'
 it('changes combat stats on equipment, applies wear and pays for repair', () => {
   const { w, q, p, interact, answer } = setup()
   const hound = w.actors.find((a) => a.id === 'hound')!
-  expect(Object.keys(weapons)).toHaveLength(24)
-  expect(Object.keys(suits)).toHaveLength(18)
+  expect(Object.keys(weapons)).toHaveLength(32)
+  expect(Object.keys(suits)).toHaveLength(25)
   p.x = -380
   p.y = 36
   use(p, 'compact')
@@ -167,6 +170,7 @@ it('synchronizes a firefight with a witness, respects cover and leaves one share
   const { p, q, w, messages } = setup()
   const seen: Message[] = []
   const other = createCharacter('other', { ...spec, name: 'Сосед' })
+  other.room = undefined
   w.join(other, (m) => seen.push(m))
   const raider = w.actors.find((a) => a.id === 'raider')!
   Object.assign(raider, { x: 220, y: 0, home: { x: 220, y: 0 } })
@@ -181,14 +185,14 @@ it('synchronizes a firefight with a witness, respects cover and leaves one share
     expect(p.ammo).toBe(11)
     expect(other.hp).toBe(other.maxHp)
     expect(messages.filter((m) => m.kind === 'shot' && !m.hostile)).toHaveLength(1)
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 6; i++) {
       for (let step = 0; step < 9; step++) w.step(0.05)
       w.command(q, { type: 'fire' })
     }
     expect(p.kills).toBe(1)
     expect(w.bodies).toHaveLength(1)
     expect(w.bodies[0].loot?.bag.hunting).toBe(1)
-    expect(seen.filter((m) => m.kind === 'shot' && !m.hostile)).toHaveLength(3)
+    expect(seen.filter((m) => m.kind === 'shot' && !m.hostile)).toHaveLength(7)
     expect(lineClear({ x: -153, y: -50 }, { x: -153, y: -215 })).toBe(false)
   } finally {
     rng.mockRestore()
@@ -197,6 +201,7 @@ it('synchronizes a firefight with a witness, respects cover and leaves one share
 it('shares loot across players without item duplication or resetting wear', () => {
   const { w, q, p, interact } = setup()
   const other = createCharacter('2', { ...spec, name: 'Второй' })
+  other.room = undefined
   const q2 = w.join(other, () => {})
   interact('first-body')
   w.command(q2, { type: 'interact', id: 'first-body' })

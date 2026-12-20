@@ -6,6 +6,8 @@ export interface Point {
 }
 export type Bag = Record<Item, number>
 export interface Marker extends Point {
+  room?: string
+
   activity?: string
   id: string
   name: string
@@ -18,7 +20,17 @@ export interface Marker extends Point {
 }
 export interface Character extends Marker {
   role: 'player'
-  contacts: Record<string, { name: string; visits: number }>
+  tags: number[]
+  portrait: number
+  origin: number
+  survival: boolean
+  decision?: 'broadcast' | 'seal' | 'force'
+  files: string[]
+  jobs: Record<string, number>
+  tracked?: string
+  ending?: 'share' | 'hide' | 'alliance'
+  allegiance?: string
+  contacts: Record<string, { name: string; visits: number; at?: Point }>
   special: number[]
   xp: number
   level: number
@@ -87,6 +99,7 @@ export interface Frame {
   online: number
   time: number
   danger: boolean
+  event?: string
 }
 export type Message =
   | Shot

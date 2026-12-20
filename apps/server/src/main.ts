@@ -6,5 +6,5 @@ const address = await app.listen({
   host: process.env.HOST || '0.0.0.0',
   port: Number(process.env.PORT || 3000),
 })
-console.log('Living Wasteland 0.1.0 · ' + address)
+console.log('Living Wasteland 0.2.0 · ' + address)
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => app.close())

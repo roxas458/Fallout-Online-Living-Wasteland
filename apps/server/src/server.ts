@@ -9,8 +9,6 @@ import { Store, lifetime } from './store'
 import { command, creation, credentials } from '../../../packages/network'
 import { World, type Peer } from '../../../packages/engine'
 import type { Message, Account } from '../../../packages/shared'
-import { distance } from '../../../packages/shared'
-import { blocked } from '../../../packages/world'
 
 type Link = {
   peer: Peer
@@ -72,25 +70,6 @@ export async function server(path: string, staticFiles = true) {
     if (active) drop(active)
     const player = db.load(owner.id, id)
     if (!player) return
-    // Keep two arrivals visible even if both saved at the station gate.
-    if ([...world.peers.values()].some((q) => distance(q.player, player) < 25)) {
-      for (let i = 0; i < 32; i++) {
-        const a = i * 2.4,
-          r = 52 + Math.floor(i / 6) * 32
-        const pos = {
-          x: player.x + Math.round(r * Math.cos(a)),
-          y: player.y + Math.round(r * Math.sin(a)),
-        }
-        if (
-          !blocked(pos) &&
-          Math.max(Math.abs(pos.x), Math.abs(pos.y)) < 16380 &&
-          [...world.peers.values()].every((q) => distance(pos, q.player) > 42)
-        ) {
-          Object.assign(player, pos)
-          break
-        }
-      }
-    }
     const out: Message[] = []
     const peer = world.join(player, (msg) => {
       if (ws) {
@@ -133,7 +112,10 @@ export async function server(path: string, staticFiles = true) {
       save()
       return
     }
-    if (['transfer', 'trade', 'answer', 'make', 'perk', 'use'].includes(c.type)) save()
+    if (
+      ['barter', 'aid', 'track', 'transfer', 'trade', 'answer', 'make', 'perk', 'use'].includes(c.type)
+    )
+      save()
   }
   await app.register(cookie)
   await app.register(limit, { global: false })
@@ -161,7 +143,7 @@ export async function server(path: string, staticFiles = true) {
     })
     return session
   }
-  app.get('/healthz', async () => ({ ok: true, version: '0.1.0' }))
+  app.get('/healthz', async () => ({ ok: true, version: '0.2.0' }))
   app.get('/api/me', async (req) => {
     const a = account(req)
     return info(a?.id, a?.login)
