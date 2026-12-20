@@ -128,9 +128,10 @@ test('walk to relay, choose a channel, collect reward and visit the trader', asy
   await expect(page.locator('.objective')).toContainText('Вернуться')
   await page.keyboard.press('Tab')
   await button(page, 'Закрыть Пип-Бой').click()
-  await page.mouse.click(720 - 438 * 0.62, 405 + 155 * 0.62)
-  await expect(page.locator('.interact')).toContainText('Мира', { timeout: 11000 })
-  await page.keyboard.press('e')
+  // The courier and radio operator cross paths. Track Mira by identity as she moves.
+  await page.keyboard.press('l')
+  await page.getByRole('button', { name: /Маркер · Мира Лис/ }).click()
+  await expect(page.locator('.speaker')).toContainText('Мира', { timeout: 11000 })
   await page.getByText('Забрать награду', { exact: false }).click()
   await expect(page.locator('.objective')).toContainText('Веге')
   await page.keyboard.press('Tab')
@@ -188,7 +189,8 @@ test.describe('touch play', () => {
     const errors: string[] = []
     page.on('pageerror', (err) => errors.push(err.message))
     await enter(page, 'Полдень')
-    await page.locator('.interact').tap()
+    await page.getByTitle('Объекты рядом [L]').tap()
+    await page.getByRole('button', { name: /Маркер · Мира Лис/ }).tap()
     await expect(page.locator('.speaker')).toContainText('Мира')
     await shot(page, 'phone-talk')
     await page.getByText('Доберусь до мачты.', { exact: false }).tap()
