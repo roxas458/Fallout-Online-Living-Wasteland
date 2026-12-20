@@ -1,0 +1,164 @@
+import { clamp, distance, type Point } from '../shared'
+export const LIMIT = 16384
+export const CHUNK = 512
+export const REACH = 112
+export const seed = (a: number, b: number) => {
+  let n = (Math.imul(a + 719, 674365) ^ Math.imul(b - 823, 1376312589)) >>> 0
+  return () => {
+    n = (Math.imul(n, 1664525) + 1013904223) >>> 0
+    return n / 4294967296
+  }
+}
+export const cell = (n: number) => Math.floor(n / CHUNK)
+export const key = (a: number, b: number) => a + ',' + b
+export type Site = Point & { id: string; name: string; kind: 'town' | 'ruin' | 'rad' | 'tower' | 'camp' }
+export const sites: Site[] = [
+  { id: 'home', name: 'Перегон', kind: 'town', x: 0, y: 0 },
+  { id: 'tower', name: 'Мачта № 7', kind: 'tower', x: 632, y: -232 },
+  { id: 'depot', name: 'Старое депо', kind: 'ruin', x: -715, y: 130 },
+  { id: 'leak', name: 'Разлом', kind: 'rad', x: 670, y: 490 },
+  { id: 'well', name: 'Сухой колодец', kind: 'camp', x: 55, y: -1040 },
+  { id: 'mill', name: 'Комбинат', kind: 'town', x: -1070, y: -960 },
+  { id: 'lock', name: 'Шлюз 12', kind: 'camp', x: -230, y: 1140 },
+]
+const names = [
+  'Карьер',
+  'Станция',
+  'Блокпост',
+  'Шахта',
+  'Форт',
+  'Завод',
+  'Порт',
+  'Сектор',
+  'Тоннель',
+  'Склад',
+  'Котлован',
+  'Резервуар',
+]
+for (let a = -7; a <= 7; a++)
+  for (let b = -7; b <= 7; b++) {
+    if (!a && !b) continue
+    const rng = seed(a, b),
+      i = Math.floor(rng() * names.length)
+    sites.push({
+      id: 's' + key(a, b),
+      x: a * 2048 + Math.round(rng() * 800 - 400),
+      y: b * 2048 + Math.round(rng() * 800 - 400),
+      name: names[i] + ' ' + (100 + sites.length),
+      kind: (['camp', 'town', 'ruin', 'rad', 'ruin'] as const)[Math.floor(rng() * 5)],
+    })
+  }
+export const roads: [Point, Point][] = [
+  [sites[0], sites[1]],
+  [sites[0], sites[2]],
+  [sites[0], sites[4]],
+  [sites[0], sites[6]],
+  [sites[0], sites[3]],
+  [sites[2], sites[5]],
+  [sites[4], sites[5]],
+]
+for (const s of sites.slice(7)) {
+  const [a, b] = s.id.slice(1).split(',').map(Number)
+  for (const [x, y] of [
+    [a - 1, b],
+    [a, b - 1],
+  ]) {
+    const next = sites.find((t) => t.id === 's' + key(x, y))
+    if (next) roads.push([s, next])
+    else if (!x && !y) roads.push([s, a ? sites[a > 0 ? 1 : 2] : sites[b > 0 ? 6 : 4]])
+  }
+}
+export const hazardous = (p: Point) => sites.some((s) => s.kind === 'rad' && distance(p, s) < 195)
+export type Prop = Point & { tile: number; size: number; angle: number }
+const decor: Prop[] = []
+function add(tile: number, x: number, y: number, size: number, angle = 0) {
+  decor.push({ tile, x, y, size, angle })
+}
+for (const s of sites) {
+  const { x, y } = s
+  if (s.id === 'home') {
+    add(0, -153, -124, 158, -0.14)
+    add(1, 151, -179, 146, 0.07)
+    add(2, 315, 68, 168, 0.21)
+    add(6, -139, 154, 120, 0.05)
+    add(5, -335, -89, 108)
+    add(5, -420, -104, 74)
+    add(0, 142, 201, 156, 0.21)
+    add(2, -392, 194, 163, -0.14)
+    add(6, 351, -238, 94)
+    add(3, 238, -45, 72, -0.25)
+    add(3, -269, 92, 68, -0.08)
+    add(8, 76, -135, 44)
+    add(8, -234, -60, 55)
+    add(8, -60, 171, 38)
+    add(8, 263, 178, 42)
+    add(7, 22, -218, 86)
+    add(7, -201, 241, 108)
+    add(7, -323, 15, 66)
+    add(7, 304, -173, 81)
+    add(7, 231, 283, 88)
+    add(4, 456, 198, 120)
+    add(4, -268, -238, 105)
+    add(0, -218, -352, 157, 0.1)
+    add(3, -78, -290, 68, 1.56)
+    continue
+  }
+  const rand = seed(x, y)
+  add(
+    s.kind === 'town' ? 1 : s.kind === 'camp' ? 6 : s.kind === 'rad' ? 5 : 2,
+    x - 118,
+    y - 108,
+    138,
+    rand() * 0.36 - 0.18,
+  )
+  add(s.kind === 'tower' ? 5 : s.kind === 'ruin' ? 2 : 0, x + 116, y + 94, 115, rand() * 0.3)
+  add(3, x - 112, y + 54, 63, rand() * 3)
+  add(8, x + 79, y - 79, 48)
+  if (s.kind === 'town' || s.kind === 'rad') {
+    add(5, x + 200, y - 70, 106)
+    add(6, x - 226, y + 96, 123)
+  }
+}
+const chunks = new Map<string, Prop[]>()
+export function terrain(a: number, b: number) {
+  const id = key(a, b)
+  if (chunks.has(id)) return chunks.get(id)!
+  const r = seed(a, b),
+    x0 = a * CHUNK,
+    y0 = b * CHUNK
+  const list = decor.filter((t) => t.x >= x0 && t.x < x0 + CHUNK && t.y >= y0 && t.y < y0 + CHUNK)
+  for (let i = 0; i < 19; i++) {
+    const x = x0 + r() * CHUNK,
+      y = y0 + r() * CHUNK
+    if (sites.some((s) => distance({ x, y }, s) < (s.id === 'home' ? 452 : 240))) continue
+    const tile = r() < 0.05 ? 3 : r() < 0.32 ? 4 : 7
+    list.push({ x, y, tile, size: tile === 3 ? 55 : 19 + r() * 68, angle: r() * Math.PI * 2 })
+  }
+  chunks.set(id, list)
+  return list
+}
+export function blocked(p: Point) {
+  for (let a = cell(p.x - 112); a <= cell(p.x + 112); a++)
+    for (let b = cell(p.y - 112); b <= cell(p.y + 112); b++) {
+      for (const t of terrain(a, b)) {
+        if (t.tile === 7 || t.tile === 8 || t.size < 38) continue
+        const dx = p.x - t.x,
+          dy = p.y - t.y
+        if (Math.abs(dx) > t.size || Math.abs(dy) > t.size) continue
+        const c = Math.cos(t.angle),
+          s = Math.sin(t.angle)
+        if (
+          Math.abs(dx * c + dy * s) < t.size * 0.42 &&
+          Math.abs(dy * c - dx * s) < t.size * [0.27, 0.41, 0.32, 0.21, 0.33, 0.41, 0.35][t.tile]
+        )
+          return true
+      }
+    }
+  return false
+}
+export function advance(p: Point, dx: number, dy: number) {
+  const x = clamp(p.x + dx, -LIMIT + 5, LIMIT - 5),
+    y = clamp(p.y + dy, -LIMIT + 5, LIMIT - 5)
+  if (!blocked({ x, y: p.y })) p.x = x
+  if (!blocked({ x: p.x, y })) p.y = y
+}
