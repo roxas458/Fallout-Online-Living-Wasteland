@@ -1,3 +1,5 @@
+import Creator from './Creator'
+import type { Creation } from '../../../packages/network'
 import { useLayoutEffect, useEffect, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -183,12 +185,8 @@ function App() {
     [network, online] = useState(false),
     [busy, wait] = useState(false),
     [error, warn] = useState('')
-  const [name, nick] = useState(''),
-    [login, user] = useState(''),
+  const [login, user] = useState(''),
     [password, pass] = useState('')
-  const [special, assign] = useState(presets.Разведчик),
-    [color, paint] = useState(colors[0]),
-    [faction, join] = useState(factions[0])
   const [full, fullscreen] = useState(!!document.fullscreenElement),
     [, refresh] = useState(0)
   const change = () => {
@@ -200,7 +198,7 @@ function App() {
     set(s)
   }
   const profiles = account.profiles
-  const left = 40 - special.reduce((s, n) => s + n, 0)
+
   useEffect(() => {
     if (game) return
     let valid = true
@@ -256,19 +254,15 @@ function App() {
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   })
-  async function submit(action: 'characters' | 'login' | 'register' | 'logout') {
+  async function submit(action: 'characters' | 'login' | 'register' | 'logout', creation?: Creation) {
     if (busy) return
     wait(true)
     warn('')
     try {
-      const a = await api<Account>(
-        action,
-        action === 'characters' ? { name, color, faction, special } : { login, password },
-      )
+      const a = await api<Account>(action, action === 'characters' ? creation : { login, password })
       update(a)
       pass('')
       if (action === 'characters') {
-        nick('')
         play(a.profiles[0].id)
         go('menu')
       } else
@@ -298,6 +292,16 @@ function App() {
           <Power size={54} />
         </button>
       </main>
+    )
+  if (screen === 'new')
+    return (
+      <Creator
+        submit={(s) => void submit('characters', s)}
+        busy={busy}
+        error={error}
+        cancel={() => go('menu')}
+        register={!account.login ? () => go('register') : undefined}
+      />
     )
   const guest = !account.login && profiles.length > 0
   const needsAuth = screen === 'login' || screen === 'register'
@@ -355,7 +359,7 @@ function App() {
             <RadioTower size={18} />
             {network ? 'Сервер в сети' : 'Нет связи'}
             <span>·</span>
-            <span>{demo ? 'Демо 0.1.0' : 'v0.1.0'}</span>
+            <span>{demo ? 'Демо 0.2.0' : 'v0.2.0'}</span>
           </div>
           <div className="toolbar">
             <button
@@ -383,123 +387,9 @@ function App() {
         </>
       ) : (
         <div className="veil">
-          <section
-            className={'panel ' + (screen === 'new' ? 'create' : '')}
-            role="dialog"
-            aria-label={headings[screen]}
-          >
+          <section className="panel" role="dialog" aria-label={headings[screen]}>
             <h2>{headings[screen]}</h2>
             <div className="inner">
-              {screen === 'new' && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    void submit('characters')
-                  }}
-                >
-                  <div className="intro">
-                    <strong>{arrival}</strong>
-                    <p>{prologue}</p>
-                  </div>
-                  <div className="sides">
-                    <div>
-                      <label>
-                        Позывной
-                        <input
-                          required
-                          autoFocus
-                          value={name}
-                          onChange={(e) => nick(e.target.value)}
-                          minLength={2}
-                          maxLength={20}
-                          placeholder="Имя персонажа"
-                        />
-                      </label>
-                      <p>Цвет маркера</p>
-                      <div className="colors">
-                        {colors.map((c, i) => (
-                          <button
-                            type="button"
-                            aria-label={'Цвет ' + (i + 1)}
-                            aria-pressed={c === color}
-                            key={c}
-                            style={{ color: c }}
-                            onClick={() => paint(c)}
-                          >
-                            <span />
-                          </button>
-                        ))}
-                      </div>
-                      <label>
-                        Группировка
-                        <select value={faction} onChange={(e) => join(e.target.value)}>
-                          {factions.map((f) => (
-                            <option key={f}>{f}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <p>Специализация</p>
-                      <div className="choices">
-                        {Object.entries(presets).map(([k, a]) => (
-                          <button
-                            type="button"
-                            key={k}
-                            className={a === special ? 'sel' : ''}
-                            onClick={() => assign(a)}
-                          >
-                            {a === special && <Check size={16} />}
-                            {k}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <h3>
-                        S.P.E.C.I.A.L. <small>Очки · {left}</small>
-                      </h3>
-                      {stats.map((s, i) => (
-                        <div className="stat" key={s}>
-                          <span>
-                            {s}
-                            <small>{effects[i]}</small>
-                          </span>
-                          {[-1, 1].map((d, j) => (
-                            <div key={j}>
-                              {!!j && <b>{special[i]}</b>}
-                              <button
-                                type="button"
-                                aria-label={s + (j ? ' плюс' : ' минус')}
-                                disabled={j ? !left || special[i] === 10 : special[i] === 1}
-                                onClick={() => assign(special.map((v, k) => (i === k ? v + d : v)))}
-                              >
-                                {j ? <Plus /> : <Minus />}
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  {account.login && demo && (
-                    <p className="sub">
-                      Демоверсия. При остановке сервера персонажи и аккаунты удаляются.
-                    </p>
-                  )}
-                  {!account.login && (
-                    <p className="sub">
-                      {demo
-                        ? 'Демоверсия. При остановке сервера персонажи и аккаунты удаляются.'
-                        : 'Сохранение привязано к этому браузеру.'}{' '}
-                      <button type="button" onClick={() => go('register')}>
-                        Создать аккаунт
-                      </button>
-                    </p>
-                  )}
-                  <button className="primary" disabled={busy || !!left}>
-                    Выйти в Пустошь <ChevronRight />
-                  </button>
-                </form>
-              )}
               {screen === 'load' && (
                 <>
                   <h3>{account.login || 'Локальный профиль'}</h3>
@@ -610,7 +500,7 @@ function App() {
                     Неофициальная фанатская игра. Регион, персонажи, иллюстрации и звук созданы для этого
                     проекта.
                   </p>
-                  <p>Версия 0.1.0 · Перегон</p>
+                  <p>Версия 0.2.0 · Перегон</p>
                 </>
               )}
               {screen === 'quit' && (

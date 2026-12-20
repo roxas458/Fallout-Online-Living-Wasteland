@@ -10,6 +10,7 @@ import {
   type Marker,
   type Point,
 } from '../../../packages/shared'
+import { roomById } from '../../../packages/world/interiors'
 import { vision } from '../../../packages/character'
 
 interface Controls {
@@ -25,6 +26,8 @@ interface Controls {
 }
 const glyph = {
   corpse: '†',
+  door: '⇥',
+  terminal: '≡',
   guide: '!',
   trader: '₵',
   medic: '+',
@@ -212,10 +215,16 @@ export default function Viewport(props: Controls) {
         const k = 1 - Math.exp(-dt / 70)
         zoom += (latest.current.zoom - zoom) * k
         const jump = distance(p, camera) > 500
+        const room = roomById.get(p.room || '')
         camera.x += (p.x - camera.x) * (jump ? 1 : k)
         camera.y += (p.y - camera.y) * (jump ? 1 : k)
+        if (room) {
+          zoom = Math.min(latest.current.zoom, Math.max(0.69, Math.min(w / 680, h / 450) * 0.8))
+          camera.x = clamp(p.x, -Math.max(0, 384 - w / (2 * zoom)), Math.max(0, 384 - w / (2 * zoom)))
+          camera.y = clamp(p.y, -Math.max(0, 256 - h / (2 * zoom)), Math.max(0, 256 - h / (2 * zoom)))
+        }
         const next = [w, h, zoom.toFixed(5), camera.x.toFixed(2), camera.y.toFixed(2)].join()
-        if (next !== previous) {
+        if (!room && next !== previous) {
           previous = next
           const tl = world(0, 0),
             br = world(w, h)
@@ -254,6 +263,28 @@ export default function Viewport(props: Controls) {
         c.clearRect(0, 0, w, h)
         c.textAlign = 'center'
         c.lineJoin = 'round'
+        if (room) {
+          c.fillStyle = '#071011'
+          c.fillRect(0, 0, w, h)
+          const corner = pos({ x: -384, y: -256 })
+          const sw = textures.rooms.width / 2,
+            sh = textures.rooms.height / 2
+          c.save()
+          c.shadowBlur = 80
+          c.shadowColor = '#31584e'
+          c.drawImage(
+            textures.rooms,
+            (room.skin % 2) * sw + 1,
+            Math.floor(room.skin / 2) * sh + 1,
+            sw - 2,
+            sh - 2,
+            corner.x,
+            corner.y,
+            768 * zoom,
+            512 * zoom,
+          )
+          c.restore()
+        }
         const reach = vision(p) * zoom
         const fog = c.createRadialGradient(w / 2, h / 2, reach * 0.48, w / 2, h / 2, reach * 1.14)
         fog.addColorStop(0, '#090d0500')
@@ -261,12 +292,13 @@ export default function Viewport(props: Controls) {
         fog.addColorStop(1, '#10150be6')
         c.fillStyle = fog
         c.fillRect(0, 0, w, h)
-        for (const s of sites) {
-          if (!p.visited.includes(s.id) && distance(p, s) > vision(p) * 0.7) continue
-          const v = pos(s)
-          if (v.x < -100 || v.x > w + 100 || v.y < -100 || v.y > h + 300) continue
-          label(c, s.name.toLocaleUpperCase(), v.x, v.y - 156 * zoom, '#f1e4b7c9', 15)
-        }
+        if (!room)
+          for (const s of sites) {
+            if (!p.visited.includes(s.id) && distance(p, s) > vision(p) * 0.7) continue
+            const v = pos(s)
+            if (v.x < -100 || v.x > w + 100 || v.y < -100 || v.y > h + 300) continue
+            label(c, s.name.toLocaleUpperCase(), v.x, v.y - 156 * zoom, '#f1e4b7c9', 15)
+          }
         if (pin) {
           const v = pos(pin)
           c.save()

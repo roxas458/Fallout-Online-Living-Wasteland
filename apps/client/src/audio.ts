@@ -48,13 +48,23 @@ export function awaken() {
   lfo.start()
   setInterval(() => {
     if (!station || document.hidden) return
-    const notes =
-      station === 1
-        ? [0, 7, 10, 14, 17, 14, 10, 7, 3, 7, 12, 15, 19, 15, 12, 7]
-        : [3, 7, 10, 12, 10, 7, 3, -2, 0, 3, 5, 7, 5, 3, 0, -5]
+    const scores = [
+      [0, 7, 10, 14, 17, 14, 10, 7, 3, 7, 12, 15, 19, 15, 12, 7],
+      [3, 7, 10, 12, 10, 7, 3, -2, 0, 3, 5, 7, 5, 3, 0, -5],
+      [0, 3, 5, 6, 7, 10, 9, 7, 5, 3, 2, 0, 5, 3, -2, 0],
+      [12, 7, 15, 7, 14, 7, 12, 3, 10, 3, 7, -2, 2, 3, 7, 10],
+      [0, 4, 7, 12, 7, 4, 2, 5, 9, 14, 9, 5, 4, 7, 11, 16, 11, 7, 0, 4, 7, 12, 7, 4],
+      [0, 0, 5, 7, 9, 7, 5, 2, 0, 0, 7, 5, 3, 0, -2, -5],
+    ]
+    const notes = scores[station - 1]
     const i = sequence++ % notes.length
-    tone(146.83 * 2 ** (notes[i] / 12), 0.86, 0.11, 'triangle')
-    if (i % 4 === 0) tone(i < 8 ? 73.42 : 65.41, 1.9, 0.18)
+    const base = [146.83, 155.56, 130.81, 164.81, 196, 110][station - 1]
+    const phrase = Math.floor(sequence / notes.length) % 4
+    const hz = base * 2 ** ((notes[i] + [0, 0, 5, -2][phrase]) / 12)
+    tone(hz, station === 4 ? 1.7 : 0.85, 0.11, station === 3 ? 'sine' : 'triangle')
+    if (i % (station === 5 ? 3 : 4) === 0) tone(i < 8 ? base / 2 : base * 0.445, 1.9, 0.18)
+    if (phrase % 2 || station > 2) tone(hz * 1.5, 0.4, 0.042)
+    if (station === 6 || station === 3) tone(i % 2 ? 70 : 52, 0.145, 0.16, 'triangle')
   }, 405)
 }
 export function tone(hz = 730, duration = 0.06, gain = 0.1, type: OscillatorType = 'sine') {

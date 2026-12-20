@@ -1,4 +1,9 @@
 import { useState, useRef, type ReactNode } from 'react'
+import { skills, rating, stations, origins } from '../../../packages/content/skills'
+import { archiveText } from '../../../packages/quests/records'
+import { jobs, task, introductions, factionPerks } from '../../../packages/quests/valley'
+import { roomById, outside, vault } from '../../../packages/world/interiors'
+import { Portrait } from './Creator'
 import { GearArt } from './GearArt'
 import {
   X,
@@ -18,10 +23,10 @@ import {
 import { clockText, locals } from '../../../packages/content/locals'
 import { type Frame, type Character, type Point, clamp, distance } from '../../../packages/shared'
 import { arrival, archive } from '../../../packages/content/story'
-import { stats, effects, perks, goods, itemKeys, type Item } from '../../../packages/content'
+import { stats, effects, perks, goods, itemKeys, factions, type Item } from '../../../packages/content'
 import { weight, capacity, isWeapon, isSuit, condition, protection } from '../../../packages/inventory'
 import type { Command } from '../../../packages/network'
-import { CHUNK, LIMIT, roads, sites } from '../../../packages/world'
+import { CHUNK, LIMIT, roads, sites, cities } from '../../../packages/world'
 import { recipes, materials } from '../../../packages/crafting'
 import { objective } from '../../../packages/quests'
 import { radio, tone } from './audio'
@@ -97,12 +102,12 @@ function Atlas({ p, pin, mark }: { p: Character } & NavigationState) {
     [span, scale] = useState(2200),
     [query, search] = useState('')
   const drag = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null)
-  const list = sites
+  const list = [...sites, { ...vault, ...roomById.get('vault')! }]
     .filter((s) => s.name.toLowerCase().includes(query.toLowerCase()))
     .sort((a, b) => distance(a, p) - distance(b, p))
   const rect = [center.x - span * 0.7, center.y - span / 2, span * 1.4, span]
   const zoom = (factor: number) => scale((v) => clamp(v * factor, 500, 33000))
-  const visible = sites.filter(
+  const visible = [...sites, { ...vault, ...roomById.get('vault')! }].filter(
     (s) => Math.abs(center.x - s.x) < span * 0.74 && Math.abs(center.y - s.y) < span * 0.52,
   )
   return (
@@ -120,7 +125,7 @@ function Atlas({ p, pin, mark }: { p: Character } & NavigationState) {
                 scale(1700)
               }}
             >
-              {p.visited.includes(s.id) ? '◆ ' : '◇ '}
+              {p.visited.includes(s.id) || s.kind === 'vault' ? '◆ ' : '◇ '}
               {s.name}
               <small>{Math.round(distance(s, p))} м</small>
             </button>
@@ -195,17 +200,30 @@ function Atlas({ p, pin, mark }: { p: Character } & NavigationState) {
           />
           {visible.map((s) => (
             <g key={s.id} transform={'translate(' + s.x + ',' + s.y + ')'}>
-              <circle
-                r={span * 0.013}
-                strokeWidth={span * 0.004}
-                fill={p.visited.includes(s.id) ? 'currentColor' : 'var(--dark)'}
-                stroke="currentColor"
-              />
-              {span < 4500 && (
+              {s.kind === 'town' || s.kind === 'vault' ? (
+                <rect
+                  x={-span * 0.017}
+                  y={-span * 0.017}
+                  width={span * 0.034}
+                  height={span * 0.034}
+                  fill={p.visited.includes(s.id) || s.kind === 'vault' ? 'currentColor' : 'var(--dark)'}
+                  stroke="currentColor"
+                  strokeWidth={span * 0.004}
+                />
+              ) : (
+                <circle
+                  r={span * 0.013}
+                  strokeWidth={span * 0.004}
+                  fill={p.visited.includes(s.id) ? 'currentColor' : 'var(--dark)'}
+                  stroke="currentColor"
+                />
+              )}
+              {((span < 4500 && (s.id !== 'vault' || span < 1800)) ||
+                (span >= 4500 && (s.id === 'home' || cities.some((c) => c.id === s.id)))) && (
                 <text
                   x="0"
                   y={-span * 0.04}
-                  fontSize={span * 0.044}
+                  fontSize={span * (span < 4500 ? 0.044 : 0.033)}
                   fill="currentColor"
                   textAnchor="middle"
                 >
@@ -347,7 +365,15 @@ function Inventory({ p, sub, send }: { p: Character; sub: number; send: Send }) 
   )
 }
 export function category(k: Item) {
-  return isWeapon(k) ? 0 : isSuit(k) ? 1 : ['food', 'water', 'med', 'rad'].includes(k) ? 2 : 3
+  return isWeapon(k)
+    ? 0
+    : isSuit(k)
+      ? 1
+      : ['food', 'water', 'med', 'rad', 'stim', 'serum', 'gel', 'tea', 'soup', 'roll', 'beans'].includes(
+            k,
+          )
+        ? 2
+        : 3
 }
 function People({ frame, mark }: { frame: Frame; mark: NavigationState['mark'] }) {
   const [id, select] = useState('')
@@ -433,27 +459,18 @@ export default function PipBoy({
           )
         case 2:
           return (
-            <div className="scroll skills">
-              {['Меткость', 'Медицина', 'Разведка', 'Бартер', 'Переноска'].map((s, i) => (
-                <Meter
-                  key={s}
-                  label={s}
-                  max={[100, 60, 1000, 30, 62][i]}
-                  value={
-                    [
-                      p.special[1] * 2 + 86,
-                      30 + p.special[4] * 3,
-                      520 + p.special[1] * 36 + (p.perks.includes(0) ? 120 : 0),
-                      p.special[3] * 1.8 + (p.perks.includes(2) ? 15 : 0),
-                      capacity(p),
-                    ][i]
-                  }
-                />
+            <div className="scroll">
+              {skills.map(([label, desc], i) => (
+                <details key={label}>
+                  <summary>
+                    {p.tags.includes(i) ? '■ ' : '□ '}
+                    {label} · {rating(p.special, p.tags, i)}
+                  </summary>
+                  <p>
+                    {desc} {p.tags.includes(i) ? 'Активен.' : 'Не выбран.'}
+                  </p>
+                </details>
               ))}
-              <small>
-                Значения зависят от характеристик и способностей. Меткость указана вблизи, без поправки
-                оружия.
-              </small>
             </div>
           )
         case 3:
@@ -479,6 +496,13 @@ export default function PipBoy({
               <h3>
                 {p.name} · {p.faction}
               </h3>
+              <div style={{ width: '5em', height: '5em', float: 'right' }}>
+                <Portrait index={p.portrait} />
+              </div>
+              <p>
+                {origins[p.origin]} · {p.survival ? 'Выживание' : 'Обычный режим'}
+              </p>
+              <p>Членство · {p.allegiance || 'Независимый'}</p>
               <p>Репутация на Перегоне · {p.rep}</p>
               <p>Пройдено · {Math.round(p.steps)} м</p>
               <p>
@@ -491,7 +515,9 @@ export default function PipBoy({
       }
     switch (sub) {
       case 0:
-        return <Atlas p={p} pin={pin} mark={mark} />
+        return (
+          <Atlas p={p.room ? { ...p, x: outside(p).x, y: outside(p).y } : p} pin={pin} mark={mark} />
+        )
       case 1:
         return (
           <div className="scroll">
@@ -499,8 +525,29 @@ export default function PipBoy({
               <Navigation /> {quest.title}
             </h3>
             <p>{quest.text}</p>
+            {p.tracked && <p>{jobs.find((j) => j.id === p.tracked)?.intro}</p>}
+            {p.tracked && (
+              <button className="boxed" onClick={() => send({ type: 'track', id: '' })}>
+                Вернуться к сюжету
+              </button>
+            )}
+            <h3>
+              Поручения · {jobs.filter((j) => p.jobs[j.id] === -1).length}/{jobs.length}
+            </h3>
+            {jobs.map((j) => (
+              <button
+                key={j.id}
+                className={'wide ' + (p.tracked === j.id ? 'sel' : '')}
+                disabled={!(p.jobs[j.id] > 0)}
+                onClick={() => send({ type: 'track', id: j.id })}
+              >
+                {j.title}
+                <small>{p.jobs[j.id] ? task(p, j) : 'Найти · ' + j.name}</small>
+              </button>
+            ))}
+            {p.ending && <p>✓ Имена под водой</p>}
             {p.relay === 'accepted' && <p>Код Миры · 727</p>}
-            {quest.point && (
+            {!p.room && quest.point && (
               <button
                 className="boxed"
                 onClick={() => {
@@ -525,7 +572,7 @@ export default function PipBoy({
             <h3>
               <Radio /> Радиоприёмник
             </h3>
-            {['Перегон · 87,5 МГц', 'Ночная линия · 106,7 МГц'].map((s, i) => (
+            {stations.map(([s], i) => (
               <button
                 key={s}
                 className={'wide ' + (station === i + 1 ? 'sel' : '')}
@@ -535,18 +582,19 @@ export default function PipBoy({
               </button>
             ))}
             <p>
-              <Signal />{' '}
-              {station
-                ? station === 1
-                  ? 'Музыкальная волна станции.'
-                  : 'Сигнал с восточной линии.'
-                : 'Приёмник выключен.'}
+              <Signal /> {station ? stations[station - 1][1] : 'Приёмник выключен.'}
             </p>
           </div>
         )
       case 3:
         return (
           <div className="scroll">
+            {p.files.map((id) => (
+              <details key={id}>
+                <summary>{roomById.get(id)?.name}</summary>
+                <p>{archiveText(id, p)}</p>
+              </details>
+            ))}
             {p.history.map((s, i) => (
               <p key={i}>
                 <ChevronRight />
@@ -576,6 +624,26 @@ export default function PipBoy({
                 <p>{body}</p>
               </details>
             ))}
+            <h3>Вступление во фракции</h3>
+            {factions.map((f, i) => (
+              <details key={f}>
+                <summary>
+                  {p.allegiance === f ? '■ ' : ''}
+                  {f}
+                </summary>
+                <p>{introductions[i]}</p>
+                <p>{factionPerks[i]}</p>
+              </details>
+            ))}
+            <h3>В дороге</h3>
+            <p>
+              Караваны торговцев ходят в пять городов и обратно на Перегон. Для поездки выберите
+              торговца, затем «Путешествие с караваном».
+            </p>
+            <p>
+              Коснитесь маркера другого игрока или найдите его через L. Рядом с ним можно передать воду,
+              аптечку, патроны или паёк.
+            </p>
             <h3>Управление</h3>
             <p>
               WASD или стрелки — идти. Shift — бежать. Коснитесь точки назначения или ведите левый

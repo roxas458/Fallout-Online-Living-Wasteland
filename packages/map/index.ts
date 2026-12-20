@@ -1,8 +1,9 @@
+import { valley, courtyard, landmark } from './biomes'
 import { rail, crossing, lights } from './landmarks'
 import { CHUNK, terrain, roads, sites, seed } from '../world'
 import type { Point } from '../shared'
 
-export type GroundImages = { ground: HTMLImageElement; props: HTMLImageElement }
+export type GroundImages = { ground: HTMLImageElement; props: HTMLImageElement; rooms: HTMLImageElement }
 export async function groundImages(): Promise<GroundImages> {
   async function resource(url: string) {
     const image = new Image()
@@ -10,8 +11,12 @@ export async function groundImages(): Promise<GroundImages> {
     await image.decode()
     return image
   }
-  const [ground, props] = await Promise.all([resource('/desert.webp'), resource('/props.webp')])
-  return { ground, props }
+  const [ground, props, rooms] = await Promise.all([
+    resource('/desert.webp'),
+    resource('/props.webp'),
+    resource('/rooms.webp'),
+  ])
+  return { ground, props, rooms }
 }
 function road(ctx: CanvasRenderingContext2D, p: Point, q: Point) {
   ctx.save()
@@ -74,6 +79,7 @@ export function paintChunk(a: number, b: number, { ground, props }: GroundImages
   const x = a * s,
     y = b * s
   ctx.translate(-x, -y)
+  valley(ctx, x, y)
   rail(ctx, x, y)
   for (const [p, q] of roads) {
     if (
@@ -87,7 +93,14 @@ export function paintChunk(a: number, b: number, { ground, props }: GroundImages
   }
   crossing(ctx, x, y)
   for (const site of sites) {
+    if (
+      site.kind === 'town' &&
+      Math.abs(site.x - x - s / 2) < s * 1.6 &&
+      Math.abs(site.y - y - s / 2) < s * 1.6
+    )
+      landmark(ctx, site.id, site.x, site.y)
     if (Math.abs(site.x - x - s / 2) > s || Math.abs(site.y - y - s / 2) > s) continue
+    courtyard(ctx, site.x, site.y, site.kind)
     const rad = site.kind === 'rad'
     const g = ctx.createRadialGradient(site.x, site.y, 24, site.x, site.y, rad ? 205 : 140)
     g.addColorStop(0, rad ? '#b4d22078' : '#cab38a47')

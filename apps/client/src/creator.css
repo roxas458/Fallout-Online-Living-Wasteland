@@ -1,0 +1,377 @@
+.birth {
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+  background:
+    linear-gradient(90deg, #020908da, #12241ec9, #010607e0),
+    url(/terminal.webp) center/cover;
+  color: var(--g);
+  font:
+    400 clamp(18px, 2.4dvh, 28px)/1.22 'Roboto Condensed',
+    sans-serif;
+}
+.birth form {
+  width: min(94vw, 143dvh, 1430px);
+  padding: 3dvh 0;
+}
+.projector {
+  display: grid;
+  grid-template-columns: 58% 39%;
+  gap: 3%;
+  align-items: center;
+  padding: 4.7% 6%;
+  background:
+    radial-gradient(ellipse at 38% 38%, #20302ec7, #7a8a74a8 62%, #37443cea),
+    url(/desert.webp) center/40%;
+  background-blend-mode: hard-light;
+  box-shadow:
+    inset 4px 5px 5px #a6b0a7,
+    inset -7px -9px 5px #171e19,
+    0 0 0 6px #303a35,
+    0 0 0 10px #101714,
+    5px 16px 70px #000;
+  border: 8px solid #536159;
+  border-radius: 6% 7% 5% 7%;
+  position: relative;
+}
+.projector:before,
+.projector:after {
+  content: '';
+  position: absolute;
+  inset: 2% 2% auto;
+  pointer-events: none;
+  height: 5%;
+  background: radial-gradient(
+      circle,
+      #111 12%,
+      #576260 15%,
+      #18201d 48%,
+      #879384 59%,
+      #121513 65%,
+      transparent 72%
+    )
+    left/auto 100% no-repeat;
+  background-size: 4% 100%;
+}
+.projector:after {
+  top: auto;
+  bottom: 2%;
+  transform: rotate(180deg);
+}
+.lens {
+  width: 93%;
+  margin: 1% auto 5%;
+  aspect-ratio: 1;
+  border: 8px solid #182623;
+  border-radius: 50%;
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 3px #818f86,
+    0 0 0 9px #111c1a,
+    0 0 20px 11px #121814;
+}
+.id-photo {
+  width: 100%;
+  height: 100%;
+  background-image: url(/faces.webp);
+  background-size: 300% 200%;
+}
+.lens:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 30% 20%, #c0f7ff24, transparent 46%),
+    radial-gradient(circle, #08141608 22%, #091d1e55 70%, black),
+    repeating-linear-gradient(#0000 0 3px, #00161922 3px 4px);
+  box-shadow: inset 0 0 40px 10px black;
+  border-radius: 50%;
+}
+.lens span {
+  position: absolute;
+  bottom: 8%;
+  text-align: center;
+  left: 0;
+  right: 0;
+  font: 500 0.68em var(--mono);
+  letter-spacing: 0.18em;
+  color: #d4ffffab;
+  z-index: 2;
+}
+.face-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3%;
+  padding: 0.4em 0;
+  background: #14201eee;
+  border-radius: 0 0 45% 45%;
+  border: 3px ridge #495250;
+  color: #ede8cd;
+}
+.face-controls button {
+  width: 8%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.face-controls i {
+  display: block;
+  width: 60%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #54271b;
+  border: 3px solid #303c3c;
+  box-shadow: 0 0 0 3px #0e1111;
+}
+.face-controls .on i {
+  background: #ffce6c;
+  box-shadow: 0 0 11px 3px #ff8c15;
+}
+.engraved {
+  width: 93%;
+  margin: 0 auto 6%;
+  background: #182321;
+  text-align: center;
+  padding: 3%;
+  border: 3px ridge #657164;
+  color: #c5d3c7;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 2px #000;
+}
+.birth-screen {
+  position: relative;
+  padding: 7% 8%;
+  border-radius: 8%;
+  box-shadow:
+    inset 0 0 40px #000,
+    0 0 0 5px #121e1d,
+    0 0 0 9px #627265;
+  background: radial-gradient(ellipse, #163a29, #041a12);
+  font-size: clamp(16px, min(1.7vw, 2.54dvh), 27px);
+  text-shadow: 0 0 6px #31ff8470;
+  display: grid;
+  gap: 0.56em;
+}
+.birth-screen strong {
+  letter-spacing: 0.07em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid;
+}
+.birth-screen input:not([type='checkbox']) {
+  background: #0d291d;
+  padding: 0.23em 0.4em;
+  border: 1px solid;
+  color: var(--pale);
+  margin-top: 0.22em;
+}
+.birth-screen input::placeholder {
+  color: #adffbe8e;
+}
+.bio-choices button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.19em 0;
+}
+.bio-choices button:before,
+.skill-list button:before {
+  content: '□';
+  margin-right: 0.5em;
+}
+.bio-choices [aria-pressed='true']:before,
+.skill-list [aria-pressed='true']:before {
+  content: '■';
+}
+.birth button:hover,
+.birth button:focus-visible {
+  color: var(--pale);
+}
+.dots,
+.hard,
+.birth-steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dots button {
+  font-size: 1.55em;
+  line-height: 1;
+  padding: 0 0.07em;
+}
+.hard {
+  justify-content: flex-start;
+  gap: 0.52em;
+}
+.hard input {
+  width: 1em;
+  height: 1em;
+  accent-color: var(--g);
+  margin: 0;
+}
+.birth small {
+  display: block;
+  opacity: 0.78;
+  font-size: 0.81em;
+}
+.birth-steps {
+  padding-top: 0.46em;
+  border-top: 1px solid;
+  gap: 0.2em;
+}
+.birth-steps button {
+  min-height: 1.83em;
+}
+.tag-sheet fieldset {
+  margin: 0 auto;
+  border: 2px solid;
+  padding: 1.6% 4% 2%;
+  background: #041107dc;
+  box-shadow: 0 0 50px #010501;
+  width: min(100%, 1080px);
+  min-width: 0;
+}
+.tag-sheet legend {
+  padding: 0 0.6em;
+  font-size: 1.25em;
+  font-weight: 600;
+}
+.tag-grid {
+  display: grid;
+  grid-template-columns: 51% 42%;
+  gap: 7%;
+  align-items: center;
+  margin-bottom: 1em;
+}
+.skill-list button,
+.attribute-list > div {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0.24em 0.55em;
+  border: 1px solid transparent;
+  text-align: left;
+  min-height: 2em;
+}
+.skill-list span,
+.attribute-list span {
+  flex: 1;
+}
+.tag-sheet .on {
+  background: #36f47e28;
+  border: 1px solid;
+}
+.attribute-list button {
+  padding: 0.37em;
+  font-size: 0.85em;
+}
+.attribute-list > div {
+  margin: 0.48em 0;
+  gap: 0.75em;
+}
+.skill-bio {
+  display: grid;
+  gap: 0.75em;
+  text-align: left;
+}
+.tag-symbol {
+  font: 500 2em var(--mono);
+  text-align: center;
+  width: 2em;
+  height: 2em;
+  line-height: 1.9;
+  border-radius: 50%;
+  border: 2px solid;
+  margin: auto;
+  box-shadow: 0 0 15px var(--glow);
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .birth {
+    align-items: start;
+  }
+  .birth form {
+    width: 93vw;
+    padding: 2dvh 0;
+  }
+  .projector {
+    display: block;
+    padding: 3% 6%;
+    border-radius: 30px;
+  }
+  .photo-area {
+    width: min(100%, 36dvh);
+    margin: 2% auto 0;
+  }
+  .lens {
+    width: min(58vw, 24dvh);
+    margin-bottom: 13px;
+    border-width: 4px;
+  }
+  .face-controls {
+    gap: 4%;
+    padding: 0;
+    border-radius: 1em;
+  }
+  .face-controls button {
+    min-width: 24px;
+    min-height: 36px;
+  }
+  .engraved {
+    margin: 1% auto 6%;
+    font-size: 14px;
+    padding: 0.3em;
+  }
+  .birth-screen {
+    font-size: 17px;
+    padding: 5%;
+    gap: 0.3em;
+    margin-bottom: 5%;
+  }
+  .bio-choices button {
+    min-height: 32px;
+  }
+  .birth button {
+    min-height: 34px;
+  }
+  .tag-grid {
+    display: block;
+  }
+  .tag-sheet {
+    font-size: clamp(16px, 2dvh, 18px);
+  }
+  .tag-sheet .skill-list button {
+    padding-block: 0;
+    min-height: clamp(31px, 4dvh, 36px);
+  }
+  .tag-sheet legend {
+    font-size: 1.07em;
+  }
+  .skill-bio {
+    gap: 0.4em;
+    padding: 0.6em 0;
+    border-top: 1px solid;
+  }
+  .tag-symbol {
+    display: none;
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .birth form {
+    width: 94vw;
+  }
+  .projector {
+    padding: 3%;
+    grid-template-columns: 48% 49%;
+  }
+  .birth-screen {
+    gap: 0.25em;
+  }
+  .birth-steps button {
+    min-height: 36px;
+  }
+  .lens {
+    width: 84%;
+  }
+}

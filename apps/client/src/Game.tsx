@@ -25,6 +25,7 @@ import {
   clamp,
   distance,
 } from '../../../packages/shared'
+import { roomById } from '../../../packages/world/interiors'
 import { REACH, sites } from '../../../packages/world'
 import { objective } from '../../../packages/quests'
 import { weapons } from '../../../packages/content/gear'
@@ -101,15 +102,21 @@ function Mini({ frame: f, pin }: { frame: Frame; pin: Point | null }) {
   )
 }
 function action(m: Marker) {
-  return m.role === 'corpse'
-    ? 'Обыскать'
-    : m.role === 'enemy'
-      ? 'V.A.T.S.'
-      : m.role === 'relay'
-        ? 'Осмотреть'
-        : m.role === 'stash'
-          ? 'Открыть'
-          : 'Говорить'
+  return m.role === 'door'
+    ? m.room
+      ? 'Выйти'
+      : 'Войти'
+    : m.role === 'terminal'
+      ? 'Читать'
+      : m.role === 'corpse'
+        ? 'Обыскать'
+        : m.role === 'enemy'
+          ? 'V.A.T.S.'
+          : m.role === 'relay'
+            ? 'Осмотреть'
+            : m.role === 'stash'
+              ? 'Открыть'
+              : 'Говорить'
 }
 const moveKeys = [
   'KeyW',
@@ -124,6 +131,7 @@ const moveKeys = [
   'ShiftRight',
 ]
 export default function Game({ id, exit }: { id: string; exit: () => void }) {
+  const [friend, befriend] = useState('')
   const [frame, setFrame] = useState<Frame>(),
     [network, status] = useState('Подключение…'),
     [dialog, show] = useState<Dialog | null>(null)
@@ -149,7 +157,7 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
   const route = useRef<{ point: Point; npc?: string; path?: Point[]; goal?: Point } | null>(null),
     locked = useRef(false),
     notice = useRef(0)
-  const isModal = !!(pip || paused || chat || dialog || list)
+  const isModal = !!(friend || pip || paused || chat || dialog || list)
   locked.current = isModal
   const send = (c: Command) => link.current?.send(c)
   const flash = (s: string) => {
@@ -189,7 +197,7 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
       return
     }
     if (m?.role === 'player') {
-      flash(m.name + ' · ' + m.faction + ' · ' + Math.ceil(m.hp) + ' ОЗ')
+      befriend(m.id)
       return
     }
     if (m && available(m)) {
@@ -211,6 +219,11 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
           tone(134, 0.11, 0.14, 'triangle')
         }
         if (m.kind === 'frame') {
+          if (current.current && current.current.me.room !== m.me.room) {
+            stop()
+            mark(null)
+            keys.current.clear()
+          }
           current.current = m
           setFrame(m)
         }
@@ -281,7 +294,7 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
               flash('Путь преграждает препятствие. Выберите другую точку.')
             } else {
               if (!dest.goal || distance(dest.goal, target) > 34 || stuck === 9) {
-                dest.path = pathTo(f.me, target)
+                dest.path = f.me.room ? [target] : pathTo(f.me, target)
                 dest.goal = { x: target.x, y: target.y }
               }
               while (dest.path && dest.path.length > 1 && distance(dest.path[0], f.me) < 15)
@@ -372,7 +385,8 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
       )
         return
       if (e.code === 'Escape') {
-        if (list) showList(false)
+        if (friend) befriend('')
+        else if (list) showList(false)
         else if (chat) write(false)
         else if (dialog) send({ type: 'close' })
         else if (pip) open(null)
@@ -384,7 +398,7 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
         send({ type: 'save' })
         return
       }
-      if (chat || dialog || paused || list) return
+      if (friend || chat || dialog || paused || list) return
       if (e.code === 'Tab') {
         e.preventDefault()
         pip ? open(null) : showPip()
@@ -455,9 +469,11 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
   const p = frame.me,
     q = quest!,
     contact = pin && 'id' in pin ? frame.contacts.find((c) => c.id === pin.id) : undefined,
-    track = contact || pin || q.point
+    track = p.room ? q.point : contact || pin || q.point
   const minute = clockMinutes(frame.time) % 1440
   const night = clamp(Math.max(405 - minute, minute - 1125) / 120, 0, 1)
+  const buddy = frame.near.find((n) => n.id === friend && n.role === 'player')
+  const interior = roomById.get(p.room || '')
   const closest = sites.find((s) => distance(s, p) < 230)
   const target = dialog && frame.near.find((o) => o.id === dialog.npc)
   return (
@@ -479,13 +495,50 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
       />
       {!dialog && !pip && !paused && (
         <>
+          {friend && (
+            <div className="veil">
+              <section className="panel">
+                <h2>{buddy?.name ?? 'Путник ушёл'}</h2>
+                <div className="inner">
+                  {buddy && (
+                    <>
+                      <p>
+                        {buddy.faction} · {Math.ceil(buddy.hp)} ОЗ · {Math.round(distance(buddy, p))} м
+                      </p>
+                      {distance(buddy, p) > REACH ? (
+                        <p>Для передачи подойдите ближе.</p>
+                      ) : (
+                        (['water', 'med', 'ammo', 'food'] as const).map((id, i) => (
+                          <button
+                            className="line"
+                            key={id}
+                            disabled={!p.bag[id]}
+                            onClick={() => {
+                              send({ type: 'aid', id: buddy.id, item: id })
+                              befriend('')
+                            }}
+                          >
+                            Передать · {['Вода', 'Аптечка', 'Комплект патронов', 'Паёк'][i]} ({p.bag[id]}
+                            )
+                          </button>
+                        ))
+                      )}
+                    </>
+                  )}
+                  <button className="back" onClick={() => befriend('')}>
+                    Назад
+                  </button>
+                </div>
+              </section>
+            </div>
+          )}
           {list && (
             <div className="veil">
               <section className="panel">
                 <h2>Объекты рядом</h2>
                 <div className="inner near-actors">
                   {frame.near
-                    .filter((m) => m.role !== 'player')
+                    .slice()
                     .sort((a, b) => distanceTo(a) - distanceTo(b))
                     .map((m) => (
                       <button
@@ -493,7 +546,8 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
                         key={m.id}
                         onClick={() => {
                           showList(false)
-                          if (available(m)) engage(m)
+                          if (m.role === 'player') befriend(m.id)
+                          else if (available(m)) engage(m)
                           else {
                             route.current = { point: m, npc: m.id }
                             walk(m)
@@ -523,7 +577,7 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
                 </>
               ) : (
                 <>
-                  <RadioTower /> {closest?.name || 'Пустошь'} · В сети {frame.online} ·{' '}
+                  <RadioTower /> {interior?.name || closest?.name || 'Пустошь'} · В сети {frame.online} ·{' '}
                   {clockText(frame.time)}
                 </>
               )}
@@ -544,6 +598,7 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
                 · {Math.round(distance(track, p))} м
               </button>
             )}
+            {frame.event && !p.room && <p className="danger">{frame.event}</p>}
             {(p.rad >= 1 || frame.danger) && (
               <p className="danger">
                 <Radiation /> РАД {Math.floor(p.rad)}
@@ -566,7 +621,7 @@ export default function Game({ id, exit }: { id: string; exit: () => void }) {
                 <Menu />
               </button>
             </div>
-            {mini && <Mini frame={frame} pin={track} />}
+            {mini && !p.room && <Mini frame={frame} pin={track} />}
             <div>
               <button title="Отдалить" onClick={() => scale(-0.18)}>
                 <Minus />

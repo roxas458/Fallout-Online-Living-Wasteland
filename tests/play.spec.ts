@@ -5,11 +5,23 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: process.env.CAPTURE + '/' + name + '.png' })
 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+async function begin(page: Page) {
+  await button(page, 'Вперёд').click()
+  await button(page, 'Навыки').click()
+  await shot(page, page.viewportSize()!.width > 800 ? 'skills' : 'phone-skills')
+  await button(page, 'Начать в убежище').click()
+  await expect(page.locator('.viewport canvas')).toHaveCount(2, { timeout: 15000 })
+  await expect(page.locator('.interact')).toContainText('Нора')
+  await shot(page, page.viewportSize()!.width > 800 ? 'vault' : 'phone-vault')
+  await page.locator('.interact').click()
+  await page.getByText('Скопировать запись матери', { exact: false }).click()
+  await expect(page.locator('.objective')).toContainText('Мирой')
+}
 async function enter(page: Page, name: string) {
   await page.goto('/')
   await button(page, 'Новая игра').click()
   await page.getByPlaceholder('Имя персонажа').fill(name)
-  await button(page, 'Выйти в Пустошь').click()
+  await begin(page)
   await expect(page.locator('.viewport canvas')).toHaveCount(2, { timeout: 15000 })
 }
 test('from title to dialogue, inventory, radio, map, save and reload', async ({ page }) => {
@@ -24,7 +36,7 @@ test('from title to dialogue, inventory, radio, map, save and reload', async ({ 
   await button(page, 'Новая игра').click()
   await page.getByPlaceholder('Имя персонажа').fill('Лис')
   await shot(page, 'new')
-  await button(page, 'Выйти в Пустошь').click()
+  await begin(page)
   await expect(page.locator('.viewport canvas')).toHaveCount(2, { timeout: 15000 })
   await expect(page.locator('.interact')).toContainText('Мира')
   await shot(page, 'world')
@@ -78,6 +90,10 @@ test('two browsers exchange events and move', async ({ page, browser }) => {
     await page.getByPlaceholder('Сообщение').fill('Я на станции')
     await page.keyboard.press('Enter')
     await expect(other.getByRole('status')).toContainText('Я на станции')
+    await page.keyboard.press('l')
+    await page.getByRole('button', { name: /Маркер · Ветер/ }).click()
+    await page.getByRole('button', { name: /Передать · Аптечка/ }).click()
+    await expect(other.getByRole('status')).toContainText('передаёт вам предмет «Аптечка»')
     await page.keyboard.down('s')
     await expect(page.locator('.interact').filter({ hasText: 'Мира' })).toHaveCount(0)
     await page.keyboard.up('s')
@@ -96,7 +112,7 @@ test('small screens and account login', async ({ page }) => {
   await page.getByLabel('Пароль').fill('sample-test-only')
   await button(page, 'Создать аккаунт').click()
   await page.getByPlaceholder('Имя персонажа').fill('Рысь')
-  await button(page, 'Выйти в Пустошь').click()
+  await begin(page)
   await expect(page.locator('.viewport canvas')).toHaveCount(2, { timeout: 15000 })
   await shot(page, 'phone-world')
   await page.locator('.shortcuts button').nth(1).click()
@@ -116,7 +132,8 @@ test('small screens and account login', async ({ page }) => {
 })
 test('walk to relay, choose a channel, collect reward and visit the trader', async ({ page }) => {
   await enter(page, 'Пилигрим')
-  await page.keyboard.press('e')
+  await page.keyboard.press('l')
+  await page.getByRole('button', { name: /Маркер · Мира Лис/ }).click()
   await page.getByText('Доберусь до мачты.', { exact: false }).click()
   await expect(page.locator('.objective')).toContainText('ретранслятор')
   // Keep both ends of the road visible when testing point-and-click navigation.
@@ -146,12 +163,10 @@ test('walk to relay, choose a channel, collect reward and visit the trader', asy
   await page.getByText('Показать товары.').click()
   await button(page, 'Броня').click()
   await shot(page, 'shop')
-  await page
-    .locator('.market>div')
-    .filter({ hasText: 'Кожаная броня' })
-    .getByRole('button', { name: /Купить/ })
-    .click()
-  await expect(page.getByRole('status')).toContainText('Куплено')
+  await button(page, 'Купить Кожаная броня').click()
+  await shot(page, 'trade')
+  await button(page, 'Принять A)').click()
+  await expect(page.getByRole('status')).toContainText('Обмен завершён')
 })
 test('inspect remains, transfer both ways, take all and reopen the saved inventory', async ({
   page,
@@ -225,4 +240,42 @@ test.describe('touch play', () => {
     await button(page, 'Закрыть Пип-Бой').tap()
     expect(errors).toEqual([])
   })
+})
+
+test('explore a building, copy a record and take a faction caravan', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  await enter(page, 'Почтальон')
+  const visit = async (name: string) => {
+    await page.keyboard.press('l')
+    await page
+      .getByRole('button', { name: new RegExp('Маркер · ' + name) })
+      .first()
+      .click()
+    await expect(page.locator('.speaker')).toContainText(name, { timeout: 13000 })
+  }
+  await visit('Мастерская')
+  await button(page, 'Войти внутрь').click()
+  await expect(page.locator('.objective')).toContainText('терминале')
+  await visit('Терминал')
+  await shot(page, 'terminal')
+  await page.getByText('Скопировать в Пип-Бой', { exact: false }).click()
+  await expect(page.locator('.objective')).toContainText('поверхность')
+  await visit('Выход')
+  await button(page, 'Выйти наружу').click()
+  await expect(page.locator('.objective')).toContainText('Мирой')
+  await visit('Ян Север')
+  await page.getByText('Вступление · Союз караванов').click()
+  await page.getByText('Вступить · Союз караванов').click()
+  await expect(page.getByRole('status')).toContainText('Вы вступили')
+  await visit('Ян Север')
+  await page.getByText('Путешествие с караваном').click()
+  await button(page, 'Белен').click()
+  await expect(page.locator('.locality')).toContainText('Белен')
+  await shot(page, 'belen')
+  await visit('Киномеханик Белена')
+  await page.getByText('Последний сеанс', { exact: false }).click()
+  await page.getByText('Беру задание.').click()
+  await expect(page.locator('.objective')).toContainText('Санпорт')
+  expect(errors).toEqual([])
 })

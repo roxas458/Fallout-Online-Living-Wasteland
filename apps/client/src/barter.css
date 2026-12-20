@@ -1,0 +1,120 @@
+.trade-board {
+  width: min(79vw, 1300px);
+  height: 85dvh;
+  display: grid;
+  grid-template-rows: 8% 89%;
+  gap: 3%;
+}
+.trade-board .loot-panel {
+  width: 100%;
+  height: 100%;
+  grid-template-rows: 61% 35%;
+}
+.trade-board nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3%;
+}
+.trade-board nav button {
+  border: 1px solid transparent;
+  padding: 0.26em 0.6em;
+}
+.trade-board nav .picked,
+.trade-board nav button:hover {
+  border-color: currentColor;
+  background: #38e78625;
+}
+.trade-board .loot-list button {
+  justify-content: space-between;
+  gap: 0.45em;
+}
+.trade-board .loot-list button b {
+  font-size: 0.95em;
+  text-align: right;
+  width: auto;
+  font-weight: 400;
+}
+.trade-board .loot-actions {
+  display: grid;
+  justify-items: end;
+  gap: 0.45em;
+}
+.trade-board .loot-list {
+  inset: 13% 3% 3%;
+}
+.balance {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.1em;
+}
+.game .balance svg {
+  width: 2.4em;
+  height: 2.4em;
+}
+.offer {
+  max-height: 100%;
+  overflow: auto;
+  align-self: start;
+  padding: 0.25em;
+}
+.offer small {
+  display: block;
+  opacity: 0.76;
+}
+.trade-board .offer p {
+  margin: 0.28em 0;
+}
+@media (max-width: 850px), (max-height: 530px) {
+  .trade-board {
+    width: 94vw;
+    height: 93dvh;
+    font-size: clamp(14px, 3.8vw, 20px);
+  }
+  .trade-board nav {
+    gap: 1%;
+  }
+  .trade-board nav button {
+    padding: 0.32em;
+  }
+  .trade-board .load {
+    font-size: 0.77em;
+  }
+  .trade-board .loot-actions {
+    gap: 0.15em;
+  }
+  .trade-board .loot-list {
+    inset: 14% 0 3%;
+  }
+}
+@media (orientation: portrait) and (max-width: 620px) {
+  .trade-board .loot-panel {
+    grid-template-rows: 56% 40%;
+  }
+  .trade-board .loot-actions {
+    display: flex;
+    width: 100%;
+    justify-content: space-evenly;
+  }
+  .trade-board .loot-detail {
+    grid-template-rows: minmax(0, 1fr) 22%;
+  }
+  .trade-board .loot-list button {
+    min-height: 44px;
+  }
+  .trade-board legend {
+    max-width: 97%;
+  }
+  .balance {
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) {
+  .trade-board {
+    font-size: 14px;
+  }
+  .trade-board .loot-list {
+    inset: 16% 2% 2%;
+  }
+}
