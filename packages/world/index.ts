@@ -3,6 +3,8 @@ import { clamp, distance, type Point } from '../shared'
 export const LIMIT = 16384
 export const CHUNK = 512
 export const REACH = 112
+// Scale travel only. Schedules, stamina, cooldowns and server ticks use real elapsed time.
+export const MOVEMENT_SCALE = 0.6
 export const seed = (a: number, b: number) => {
   let n = (Math.imul(a + 719, 674365) ^ Math.imul(b - 823, 1376312589)) >>> 0
   return () => {

@@ -1,6 +1,6 @@
 import { clockMinutes, clockText, locals } from '../content/locals'
 import { distance, type Bag, type Point, type Character } from '../shared'
-import { lineClear, blocked } from '../world'
+import { lineClear, blocked, MOVEMENT_SCALE } from '../world'
 import { pathTo, accessible } from '../world/navigation'
 import type { Actor } from './index'
 
@@ -102,7 +102,7 @@ function walk(a: Actor, goal: Point, dt: number, speed: number) {
     a.goal = goal
     a.path = pathTo(a, goal)
   }
-  let budget = dt * speed
+  let budget = dt * speed * MOVEMENT_SCALE
   while (budget > 0 && a.path?.length) {
     const next = a.path[0],
       d = distance(a, next)

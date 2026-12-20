@@ -3,7 +3,7 @@ import { roles } from '../content'
 import { remains, transfer } from '../inventory/loot'
 import { weapons } from '../content/gear'
 import { type Bag, type Character, type Frame, type Message, type Point, distance } from '../shared'
-import { advance, lineClear, cell, hazardous, key, REACH, sites } from '../world'
+import { advance, lineClear, cell, hazardous, key, MOVEMENT_SCALE, REACH, sites } from '../world'
 import { marker, population, live, type Actor } from '../alife'
 import { attack } from '../combat'
 import { trade, newStock } from '../economy'
@@ -251,7 +251,7 @@ export class World {
       if (m && this.time <= peer.until && (m.x || m.y)) {
         sprint = m.sprint && p.ap >= 1
         p.angle = Math.atan2(m.y, m.x)
-        const step = dt * (sprint ? 225 : 140)
+        const step = dt * MOVEMENT_SCALE * (sprint ? 225 : 140)
         const before = { x: p.x, y: p.y }
         advance(p, step * Math.cos(p.angle), step * Math.sin(p.angle))
         p.steps += distance(p, before)

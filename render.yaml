@@ -10,12 +10,6 @@ services:
     buildCommand: npx --yes pnpm@11.25.0 install --frozen-lockfile && npx --yes pnpm@11.25.0 run build
     startCommand: node --import tsx apps/server/src/main.ts
     healthCheckPath: /healthz
-    # Documentation edits should not restart the temporary demo world.
-    buildFilter:
-      ignoredPaths:
-        - docs/**
-        - README.md
-        - THIRD_PARTY_NOTICES.md
     envVars:
       - key: NODE_VERSION
         value: "24"

@@ -2,7 +2,7 @@ import { extraLocals, locals } from '../content/locals'
 import { fresh, civilian, type Routine } from './routines'
 import { protection, degrade } from '../inventory'
 import { distance, type Character, type Marker, type Point } from '../shared'
-import { advance, sites, lineClear } from '../world'
+import { advance, sites, lineClear, MOVEMENT_SCALE } from '../world'
 import type { Role } from '../content'
 export interface Actor extends Marker {
   day?: Routine
@@ -173,7 +173,7 @@ export function live(
     return
   }
   const h = actor.home,
-    t = time * 0.34 + h.x
+    t = time * 0.34 * MOVEMENT_SCALE + h.x
   const goal = { x: h.x + Math.sin(t) * actor.speed, y: h.y + Math.cos(t * 0.74) * actor.speed * 0.56 }
   const nearest = players.reduce<Character | undefined>(
     (best, p) => (!best || distance(p, actor) < distance(best, actor) ? p : best),
@@ -208,10 +208,11 @@ export function live(
       return
     }
     actor.angle = Math.atan2(nearest.y - actor.y, nearest.x - actor.x)
-    advance(actor, Math.cos(actor.angle) * dt * 55, Math.sin(actor.angle) * dt * 55)
+    const step = dt * 55 * MOVEMENT_SCALE
+    advance(actor, Math.cos(actor.angle) * step, Math.sin(actor.angle) * step)
   } else if (actor.role === 'enemy') {
     actor.angle = Math.atan2(goal.y - actor.y, goal.x - actor.x)
-    const step = Math.min(distance(goal, actor), dt * 44)
+    const step = Math.min(distance(goal, actor), dt * 44 * MOVEMENT_SCALE)
     advance(actor, Math.cos(actor.angle) * step, Math.sin(actor.angle) * step)
   }
 }

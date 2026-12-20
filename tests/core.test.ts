@@ -44,9 +44,27 @@ describe('Server rules', () => {
     const { w, q, p } = setup()
     w.command(q, { type: 'move', x: 1, y: 1, sprint: false })
     for (let i = 0; i < 5; i++) w.step(0.05)
-    expect(Math.hypot(p.x, p.y)).toBeCloseTo(35)
+    expect(Math.hypot(p.x, p.y)).toBeCloseTo(21)
     for (let i = 0; i < 15; i++) w.step(0.05)
-    expect(Math.hypot(p.x, p.y)).toBeLessThan(70)
+    expect(Math.hypot(p.x, p.y)).toBeLessThanOrEqual(38)
+  })
+  it('runs at 135 units per second and leaves the simulation clock unchanged', () => {
+    const { w, q, p } = setup()
+    w.command(q, { type: 'move', x: 1, y: 0, sprint: true })
+    for (let i = 0; i < 5; i++) w.step(0.05)
+    expect(w.time).toBeCloseTo(0.25)
+    expect(p.x).toBeCloseTo(33.75)
+    expect(p.ap).toBeLessThan(p.maxAp)
+  })
+  it('applies the same pace to residents and pursuing enemies', () => {
+    const { w } = setup()
+    const runner = w.people.get('runner')!
+    const hound = w.people.get('hound')!
+    Object.assign(hound, { x: 100, y: 0, home: { x: 100, y: 0 } })
+    w.actors = [runner, hound]
+    w.step(0.05)
+    expect(Math.hypot(runner.x - runner.home.x, runner.y - runner.home.y)).toBeCloseTo(0.93)
+    expect(hound.x).toBeCloseTo(98.35)
   })
   it.each(['open', 'private'])('checks dialogue, distance and once-only reward for %s', (path) => {
     const { p, q, interact, answer } = setup()
