@@ -1,0 +1,33 @@
+{
+  "name": "fallout-online-living-wasteland",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "pnpm typecheck && vite build",
+    "typecheck": "tsc --noEmit",
+    "start": "tsx apps/server/src/main.ts",
+    "dev": "vite build && tsx apps/server/src/main.ts",
+    "test": "vitest run tests/*.test.ts",
+    "e2e": "playwright test",
+    "check": "pnpm build && pnpm test && pnpm e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.1",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.5",
+    "typescript": "~5.9.3",
+    "vite": "^7.3.0",
+    "vitest": "^4.0.0",
+    "ws": "^8.18.3",
+    "zod": "^4.0.0"
+  }
+}
