@@ -1,3 +1,4 @@
+import type { LifeState } from '../../../packages/alife/routines'
 import type { Actor } from '../../../packages/alife'
 import { DatabaseSync } from 'node:sqlite'
 import { promisify } from 'node:util'
@@ -19,6 +20,7 @@ export class Store {
  CREATE TABLE IF NOT EXISTS sessions (key TEXT PRIMARY KEY, owner TEXT REFERENCES accounts(id), expires INTEGER);
  CREATE TABLE IF NOT EXISTS heroes (id TEXT PRIMARY KEY, owner TEXT REFERENCES accounts(id), name TEXT UNIQUE, state TEXT, saved INTEGER);
  CREATE TABLE IF NOT EXISTS remains (id INTEGER PRIMARY KEY, bodies TEXT);
+ CREATE TABLE IF NOT EXISTS simulation(id INTEGER PRIMARY KEY,state TEXT);
  CREATE TABLE IF NOT EXISTS world (id INTEGER PRIMARY KEY, stock TEXT);`)
   }
   session(owner: string) {
@@ -87,7 +89,11 @@ export class Store {
     const row = this.db.prepare('SELECT bodies FROM remains WHERE id=1').get()
     return row ? JSON.parse(String(row.bodies)) : undefined
   }
-  save(players: Character[], stock: Bag, bodies?: Actor[]) {
+  life(): LifeState | undefined {
+    const row = this.db.prepare('SELECT state FROM simulation WHERE id=1').get()
+    return row ? JSON.parse(String(row.state)) : undefined
+  }
+  save(players: Character[], stock: Bag, bodies?: Actor[], life?: LifeState) {
     this.db.exec('BEGIN IMMEDIATE')
     try {
       const update = this.db.prepare('UPDATE heroes SET state=?,saved=? WHERE id=?')
@@ -95,6 +101,8 @@ export class Store {
       this.db.prepare('INSERT OR REPLACE INTO world VALUES (1,?)').run(JSON.stringify(stock))
       if (bodies)
         this.db.prepare('INSERT OR REPLACE INTO remains VALUES (1,?)').run(JSON.stringify(bodies))
+      if (life)
+        this.db.prepare('INSERT OR REPLACE INTO simulation VALUES (1,?)').run(JSON.stringify(life))
       this.db.exec('COMMIT')
     } catch (e) {
       this.db.exec('ROLLBACK')

@@ -49,6 +49,7 @@ export function createCharacter(id: string, spec: Creation): Character {
     perks: [],
     kills: 0,
     steps: 0,
+    contacts: {},
   }
 }
 export function log(p: Character, text: string) {

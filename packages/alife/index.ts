@@ -1,8 +1,14 @@
+import { extraLocals, locals } from '../content/locals'
+import { fresh, civilian, type Routine } from './routines'
 import { protection, degrade } from '../inventory'
 import { distance, type Character, type Marker, type Point } from '../shared'
 import { advance, sites, lineClear } from '../world'
 import type { Role } from '../content'
 export interface Actor extends Marker {
+  day?: Routine
+  path?: Point[]
+  goal?: Point
+  shelter?: Point
   loot?: import('../shared').Loot
   home: Point
   ranged?: boolean
@@ -143,6 +149,12 @@ export function population() {
       spawn('raid' + s.id, 'Рейдер', 'enemy', s.x - 180, s.y + 91, 27)
     }
   }
+  for (const [id, x, y, role] of extraLocals) spawn(id, locals[id].name, role, x, y, 36)
+  for (const a of actors)
+    if (civilian(a)) {
+      if (a.name === 'Караванщик' || a.name === 'Проводник') a.name = citizen()
+      a.day = fresh()
+    }
   return actors
 }
 export function live(
@@ -201,11 +213,20 @@ export function live(
     actor.angle = Math.atan2(goal.y - actor.y, goal.x - actor.x)
     const step = Math.min(distance(goal, actor), dt * 44)
     advance(actor, Math.cos(actor.angle) * step, Math.sin(actor.angle) * step)
-  } else {
-    actor.angle = Math.atan2(goal.y - actor.y, goal.x - actor.x)
-    Object.assign(actor, goal)
   }
 }
-export function marker({ id, x, y, role, name, hp, maxHp, angle, color, faction }: Marker): Marker {
-  return { id, x, y, role, name, hp, maxHp, angle, color, faction }
+export function marker({
+  id,
+  x,
+  y,
+  role,
+  name,
+  hp,
+  maxHp,
+  angle,
+  color,
+  faction,
+  activity,
+}: Marker): Marker {
+  return { id, x, y, role, name, hp, maxHp, angle, color, faction, activity }
 }

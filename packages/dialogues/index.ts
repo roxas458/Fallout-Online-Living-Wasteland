@@ -1,3 +1,4 @@
+import { locals } from '../content/locals'
 import { weapons } from '../content/gear'
 import { log, reward } from '../character'
 import { roles } from '../content'
@@ -8,14 +9,19 @@ import { weight, capacity } from '../inventory'
 
 const choice = (id: string, label: string, locked = false): Option => ({ id, label, locked })
 export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
-  const title = a.name + ' · ' + (a.role === 'player' ? 'Странник' : roles[a.role])
+  const who = locals[a.id]
+  const title = a.name + ' · ' + (who?.job || (a.role === 'player' ? 'Странник' : roles[a.role]))
+  const history = p.contacts[a.id]
+  const known = history?.visits > 1 && node === 'root' && a.day
+  const story = who && node === 'root' ? [choice('about', 'Расскажи о себе.')] : []
   const say = (body: string, ...options: Option[]): Dialog => ({
     npc: a.id,
     title,
-    body,
-    options: [...options, choice('bye', 'Завершить разговор')],
+    body: known ? 'Снова ты, ' + p.name + '? ' + body : body,
+    options: [...options, ...story, choice('bye', 'Завершить разговор')],
   })
   const back = choice('root', 'Вернуться')
+  if (node === 'about' && who) return say(who.quote, back)
   if (a.role === 'corpse') return { npc: a.id, title: a.name, body: 'Обыск', options: [], loot: a.loot }
   if (a.role === 'enemy') {
     const target = chances(p, a)
@@ -92,7 +98,22 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
       choice('filters', 'Доставлю детали для промывки. Что нужно?'),
     )
   }
-  if (a.role === 'settler' && a.id !== 'runner')
+  if (who && ['sol', 'runner', 'silas', 'cruz', 'alma', 'rosa'].includes(a.id) && node === 'root') {
+    const greetings: Record<string, string> = {
+      sol: a.day?.loaded
+        ? 'Уступи дорогу. Канистры полные, а у Яна очередь до самых рельсов.'
+        : 'Колодец к северу отсюда. Хочешь знать, отчего у нас вода дорожает?',
+      runner: 'Я не читаю чужих писем. Слухи мне рассказывают по дороге.',
+      silas: a.day?.loaded
+        ? 'Нашёл в депо три вполне живых детали. Отнесу Яну.'
+        : 'У меня пять минут до выхода. Что ищешь?',
+      cruz: 'Пока мост стоит, город получает воду. Я проверяю каждый шов.',
+      alma: 'Слышишь музыку? Передатчик до сих пор держит частоту.',
+      rosa: 'Планы водоканала исчезли в ночь перед первой поставкой солёной воды.',
+    }
+    return say(greetings[a.id], choice('rumor', 'Что слышно в округе?'))
+  }
+  if (a.role === 'settler' && a.id !== 'runner' && node !== 'rumor')
     return say(
       p.gate === 'free'
         ? 'Утром из крана пошла чистая вода. Никогда не думал, что услышу этот звук.'

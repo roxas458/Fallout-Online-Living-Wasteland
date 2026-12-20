@@ -1,3 +1,5 @@
+import { resident, remember, type LifeState } from '../alife/routines'
+import { roles } from '../content'
 import { remains, transfer } from '../inventory/loot'
 import { weapons } from '../content/gear'
 import { type Bag, type Character, type Frame, type Message, type Point, distance } from '../shared'
@@ -27,16 +29,29 @@ export class World {
   actors = population()
   peers = new Map<string, Peer>()
   time = 0
+  people = new Map(this.actors.map((a) => [a.id, a]))
   constructor(
     public stock: Bag = newStock(),
     bodies: Actor[] = [remains({ x: -68, y: 71, name: 'Рейдер' }, 'first-body')],
+    life?: LifeState,
   ) {
     this.actors.push(...bodies)
+    if (life) {
+      this.time = life.time
+      for (const a of this.actors) if (life.actors[a.id]) Object.assign(a, life.actors[a.id])
+    }
+  }
+  snapshot(): LifeState {
+    const actors: LifeState['actors'] = {}
+    for (const a of this.actors)
+      if (a.speed) actors[a.id] = { x: a.x, y: a.y, hp: a.hp, cooldown: a.cooldown, day: a.day }
+    return { time: this.time, actors }
   }
   get bodies() {
     return this.actors.filter((a) => a.role === 'corpse')
   }
   join(player: Character, send: Peer['send']): Peer {
+    player.contacts ??= {}
     const peer = { player, send, until: 0, node: 'root', lastChat: -5 }
     this.peers.set(player.id, peer)
     return peer
@@ -122,6 +137,7 @@ export class World {
         const a = this.actors.find((a) => a.id === c.id)
         if (!a || !near(a)) return note('Подойдите ближе.')
         peer.move = undefined
+        if (peer.npc !== a) remember(a, p, this.time)
         peer.npc = a
         peer.node = 'root'
         show()
@@ -175,11 +191,56 @@ export class World {
       )
     }
     const players = Array.from(this.peers.values(), (q) => q.player)
+    const fullSecond = Math.floor(this.time) !== Math.floor(previous)
+    const busy = new Set(Array.from(this.peers.values(), (q) => q.npc))
+    const enemies = new Map<string, Actor[]>()
+    for (const a of this.actors)
+      if (a.role === 'enemy' && a.hp > 0) {
+        const bucket = key(cell(a.x), cell(a.y))
+        if (!enemies.has(bucket)) enemies.set(bucket, [])
+        enemies.get(bucket)!.push(a)
+      }
+    const report = (text: string) => {
+      for (const q of this.peers.values()) {
+        if (distance(q.player, sites[0]) < 800) q.send({ kind: 'note', text })
+        if (q.npc?.role === 'trader' && q.node === 'shop')
+          q.send({ kind: 'talk', dialog: talk(q.player, q.npc, q.node, this.stock) })
+      }
+    }
     for (const a of this.actors) {
-      if (a.speed && (!players.length || !players.some((p) => distance(a.home, p) < 1800))) {
-        if (Math.floor(this.time) === Math.floor(this.time - dt)) continue
-        live(a, [], this.time, 1)
-      } else live(a, players, this.time, dt, (from, to, hit) => this.trace(from, to, hit, true))
+      if (!a.speed) continue
+      const online = players.some((p) => distance(a, p) < 1200)
+      if (!online && !fullSecond) continue
+      const elapsed = online ? dt : 1
+      if (a.day) {
+        const threats: Actor[] = []
+        for (let i = cell(a.x - 190); i <= cell(a.x + 190); i++)
+          for (let j = cell(a.y - 190); j <= cell(a.y + 190); j++) {
+            const nearby = enemies.get(key(i, j))
+            if (nearby) threats.push(...nearby)
+          }
+        resident(
+          a,
+          this.time,
+          elapsed,
+          this.stock,
+          this.people,
+          threats,
+          busy.has(a),
+          report,
+          (guard, target) => {
+            this.trace(guard, target, true, false)
+            target.hp = Math.max(0, target.hp - 12)
+            if (!target.hp) {
+              target.cooldown = this.time + 75
+              this.actors.push(remains(target, 'body-' + crypto.randomUUID()))
+            }
+          },
+        )
+      } else
+        live(a, online ? players : [], this.time, elapsed, (from, to, hit) =>
+          this.trace(from, to, hit, true),
+        )
     }
     for (const peer of this.peers.values()) {
       const { player: p, send, npc: a } = peer
@@ -218,6 +279,29 @@ export class World {
       .map(marker)
     for (const { player } of this.peers.values())
       if (p.id !== player.id && distance(p, player) < range) near.push(marker(player))
-    return { kind: 'frame', me: p, near, online: this.peers.size, time: this.time, danger: hazardous(p) }
+    const contacts = Object.entries(p.contacts).flatMap(([id, contact]) => {
+      const a = this.people.get(id)
+      if (!a?.day) return []
+      return [
+        {
+          id,
+          ...contact,
+          x: Math.round(a.x),
+          y: Math.round(a.y),
+          activity: a.activity || 'На посту',
+          role: a.role === 'player' ? 'Странник' : roles[a.role],
+          events: a.day.events,
+        },
+      ]
+    })
+    return {
+      kind: 'frame',
+      contacts,
+      me: p,
+      near,
+      online: this.peers.size,
+      time: this.time,
+      danger: hazardous(p),
+    }
   }
 }
