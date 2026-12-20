@@ -1,0 +1,228 @@
+.loot-back {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(7px) brightness(0.53);
+  background: radial-gradient(ellipse at center, #010e07db 23%, #010e0770 64%, #01060533);
+  z-index: 10;
+  font-family: 'Roboto Condensed', sans-serif;
+  letter-spacing: 0;
+  font-size: clamp(18px, 1.66vw, 34px);
+  line-height: 1.24;
+  text-shadow: 0 0 5px var(--glow);
+}
+.loot-panel {
+  display: grid;
+  grid-template-columns: 45% 10% 45%;
+  grid-template-rows: 66% 30%;
+  row-gap: 4%;
+  height: 78dvh;
+  width: min(68vw, 1360px);
+  background: #03110851;
+  box-shadow: 0 0 56px 33px #03110865;
+}
+.loot-panel fieldset,
+.loot-detail {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: 2px solid currentColor;
+  border-image: linear-gradient(
+      to bottom,
+      currentColor 0%,
+      transparent 10%,
+      transparent 90%,
+      currentColor 100%
+    )
+    1;
+  position: relative;
+}
+.loot-panel legend {
+  margin-left: 5%;
+  font-weight: 600;
+  font-size: 1.13em;
+  padding: 0 0.2em;
+}
+.loot-panel legend button:hover,
+.loot-actions button:hover,
+.move-item:hover {
+  color: #f3ffd4;
+  filter: drop-shadow(0 0 5px var(--g));
+}
+.loot-panel legend svg {
+  fill: currentColor;
+}
+.loot-list {
+  position: absolute;
+  inset: 11% 3% 6%;
+  overflow: auto;
+}
+.loot-list button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 0.28em 0.33em;
+  border: 1px solid transparent;
+}
+.loot-list button b {
+  width: 1em;
+  font-size: 1.2em;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.loot-list .focus {
+  border-color: currentColor;
+  background: #25ed7330;
+}
+.loot-list p {
+  opacity: 0.55;
+  margin-left: 1em;
+}
+.load {
+  position: absolute;
+  top: 0;
+  right: 4%;
+  font-size: 0.87em;
+}
+.game .move-item svg {
+  width: 95%;
+  height: 2.6em;
+}
+.loot-detail {
+  grid-column: 1/4;
+  display: grid;
+  grid-template-columns: 20% minmax(0, 1fr) 21%;
+  gap: 3%;
+  align-items: center;
+  border-top: none;
+  border-image: linear-gradient(transparent 65%, currentColor) 1;
+}
+.game .loot-detail > svg {
+  width: 67%;
+  height: 65%;
+  justify-self: center;
+  filter: drop-shadow(0 0 4px var(--glow));
+}
+.loot-detail > div {
+  align-self: start;
+}
+.loot-detail p {
+  font-size: 0.8em;
+  margin-top: 0.7em;
+}
+.props {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0.45em;
+  font-size: 0.95em;
+}
+.props span {
+  padding: 0.1em 0.33em;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  justify-content: space-between;
+}
+.props i {
+  background: #62fb8b22;
+  display: block;
+  width: 60%;
+  height: 0.65em;
+}
+.props i > i {
+  background: var(--g);
+}
+.loot-detail .loot-actions {
+  align-self: center;
+  text-align: right;
+  display: grid;
+  justify-items: end;
+  gap: 0.34em;
+}
+.loot-actions b {
+  margin-left: 0.3em;
+}
+@media (max-width: 900px) {
+  .loot-panel {
+    width: 89vw;
+    height: 83dvh;
+  }
+  .loot-back {
+    font-size: clamp(15px, 2.1vw, 21px);
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .loot-panel {
+    width: 96vw;
+    height: 84dvh;
+    grid-template-columns: 46% 8% 46%;
+    grid-template-rows: 64% 32%;
+  }
+  .loot-detail {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto;
+  }
+  .game .loot-detail > svg {
+    display: none;
+  }
+  .loot-detail .loot-actions {
+    display: flex;
+    justify-content: space-around;
+    align-self: start;
+    font-size: 1.15em;
+  }
+  .loot-list button {
+    padding: 0.42em 0.12em;
+  }
+  .loot-list button b {
+    width: 0.65em;
+  }
+  .loot-panel legend {
+    margin-left: 2%;
+    font-size: 1em;
+  }
+  .loot-back {
+    font-size: 16px;
+  }
+  .loot-detail p {
+    font-size: 0.94em;
+  }
+  .loot-list {
+    inset-inline: 0;
+  }
+  .loot-panel fieldset {
+    border-width: 1px;
+  }
+}
+@media (max-height: 500px) {
+  .loot-back {
+    font-size: 3.85dvh;
+  }
+  .loot-panel {
+    height: 92dvh;
+  }
+  .loot-list {
+    top: 14%;
+  }
+  .loot-detail p {
+    margin-top: 0.22em;
+  }
+  .props {
+    gap: 0.15em;
+  }
+}
+.game .loot-panel .move-item svg {
+  width: 85%;
+  height: 3.5em;
+  stroke-width: 1.55;
+  transform: scaleY(1.5);
+}
+.game .loot-panel .loot-detail > svg.gear-art {
+  width: 68%;
+  height: 73%;
+}

@@ -1,3 +1,4 @@
+import { lineClear } from '../world'
 import { weapons } from '../content/gear'
 import { condition, degrade } from '../inventory'
 import type { Actor } from '../alife'
@@ -8,17 +9,18 @@ export function chances(p: Character, e: Actor) {
   const base = 86 + weapons[p.weapon].accuracy + p.special[1] * 2 - distance(p, e) * 0.115
   return [0, 30, 15].map((penalty) => clamp(Math.round(base - penalty), 5, 95))
 }
-export function attack(p: Character, e: Actor, zone: number, time: number) {
+export function attack(p: Character, e: Actor, zone: number, time: number, manual = false) {
   if (e.role !== 'enemy' || e.hp <= 0 || distance(p, e) > weapons[p.weapon].range || !zones[zone])
     return 'Нет цели.'
+  if (!lineClear(p, e)) return 'Цель за укрытием.'
   if (!condition(p, p.weapon)) return 'Почините оружие в Пип-Бое.'
   if (!p.ammo) return 'Перезарядите оружие [R].'
   const gun = weapons[p.weapon]
-  if (p.ap < gun.ap) return 'Нужно ' + gun.ap + ' ОД.'
-  p.ap -= gun.ap
+  if (!manual && p.ap < gun.ap) return 'Нужно ' + gun.ap + ' ОД.'
+  if (!manual) p.ap -= gun.ap
   p.ammo--
   degrade(p, p.weapon)
-  if (Math.random() * 100 >= chances(p, e)[zone]) return 'Промах.'
+  if (Math.random() * 100 >= chances(p, e)[zone] - (manual ? 8 : 0)) return 'Промах.'
   const damage = Math.round(gun.damage * [1, 2.1, 0.75][zone])
   e.hp = Math.max(0, e.hp - damage)
   if (!e.hp) {

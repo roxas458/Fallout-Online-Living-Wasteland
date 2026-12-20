@@ -33,6 +33,8 @@ export interface Character extends Marker {
   suit?: Suit
   relay: 'new' | 'accepted' | 'open' | 'private' | 'done'
   contract: 'new' | 'accepted' | 'done'
+  frequency?: 'open' | 'private'
+  gate?: 'filters' | 'free' | 'toll'
   rep: number
   history: string[]
   visited: string[]
@@ -47,7 +49,12 @@ export interface Option {
   label: string
   locked?: boolean
 }
+export interface Loot {
+  bag: Bag
+  wear: Partial<Bag>
+}
 export interface Dialog {
+  loot?: Loot
   npc: string
   title: string
   body: string
@@ -61,6 +68,7 @@ export interface Account {
   profiles: Profile[]
   online: number
 }
+export type Shot = { kind: 'shot'; from: Point; to: Point; hit: boolean; hostile: boolean }
 export interface Frame {
   kind: 'frame'
   me: Character
@@ -70,6 +78,7 @@ export interface Frame {
   danger: boolean
 }
 export type Message =
+  | Shot
   | Frame
   | { kind: 'note'; text: string }
   | { kind: 'saved' }

@@ -39,13 +39,14 @@ function sameSite(headers: FastifyRequest['headers']) {
 export async function server(path: string, staticFiles = true) {
   const app = Fastify({ bodyLimit: 8192 })
   const db = new Store(path)
-  const world = new World(db.stock())
+  const world = new World(db.stock(), db.bodies())
   const links = new Map<string, Link>()
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
   const save = () =>
     db.save(
       Array.from(world.peers.values(), (q) => q.player),
       world.stock,
+      world.bodies,
     )
   function drop(link: Link) {
     if (!links.has(link.id)) return
@@ -119,8 +120,13 @@ export async function server(path: string, staticFiles = true) {
       link.peer.send({ kind: 'saved' })
       return
     }
+    const kills = link.peer.player.kills
     world.command(link.peer, c)
-    if (['trade', 'answer', 'make', 'perk', 'use'].includes(c.type)) save()
+    if (link.peer.player.kills !== kills) {
+      save()
+      return
+    }
+    if (['transfer', 'trade', 'answer', 'make', 'perk', 'use'].includes(c.type)) save()
   }
   await app.register(cookie)
   await app.register(limit, { global: false })

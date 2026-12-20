@@ -1,3 +1,4 @@
+import { districts } from '../content/story'
 import { clamp, distance, type Point } from '../shared'
 export const LIMIT = 16384
 export const CHUNK = 512
@@ -67,6 +68,18 @@ for (const s of sites.slice(7)) {
     if (next) roads.push([s, next])
     else if (!x && !y) roads.push([s, a ? sites[a > 0 ? 1 : 2] : sites[b > 0 ? 6 : 4]])
   }
+}
+// Give the named districts distinct sites. Shift generic outposts out of their way.
+for (const [name, x, y, kind] of districts) {
+  const s = { name, x, y, kind, id: 'abq' + sites.length }
+  const closest = sites.slice().sort((a, b) => distance(s, a) - distance(s, b))[0]
+  if (distance(s, closest) < 490 && closest.id.startsWith('s')) {
+    const angle = Math.atan2(closest.y - y, closest.x - x)
+    closest.x = Math.round(x + Math.cos(angle) * 540)
+    closest.y = Math.round(y + Math.sin(angle) * 540)
+  }
+  sites.push(s)
+  roads.push([s, closest])
 }
 export const hazardous = (p: Point) => sites.some((s) => s.kind === 'rad' && distance(p, s) < 195)
 export type Prop = Point & { tile: number; size: number; angle: number }
@@ -161,4 +174,12 @@ export function advance(p: Point, dx: number, dy: number) {
     y = clamp(p.y + dy, -LIMIT + 5, LIMIT - 5)
   if (!blocked({ x, y: p.y })) p.x = x
   if (!blocked({ x: p.x, y })) p.y = y
+}
+
+// Terrain is shared, but shots are resolved only by the server.
+export function lineClear(a: Point, b: Point) {
+  const n = Math.ceil(distance(a, b) / 9)
+  for (let i = 1; i < n; i++)
+    if (blocked({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n })) return false
+  return true
 }

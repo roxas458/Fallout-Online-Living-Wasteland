@@ -1,6 +1,7 @@
+import { remains, transfer } from '../inventory/loot'
 import { weapons } from '../content/gear'
-import { type Bag, type Character, type Frame, type Message, distance } from '../shared'
-import { advance, cell, hazardous, key, REACH, sites } from '../world'
+import { type Bag, type Character, type Frame, type Message, type Point, distance } from '../shared'
+import { advance, lineClear, cell, hazardous, key, REACH, sites } from '../world'
 import { marker, population, live, type Actor } from '../alife'
 import { attack } from '../combat'
 import { trade, newStock } from '../economy'
@@ -19,13 +20,22 @@ export interface Peer {
   until: number
   npc?: Actor
   node: string
+  nextShot?: number
   lastChat: number
 }
 export class World {
   actors = population()
   peers = new Map<string, Peer>()
   time = 0
-  constructor(public stock: Bag = newStock()) {}
+  constructor(
+    public stock: Bag = newStock(),
+    bodies: Actor[] = [remains({ x: -68, y: 71, name: 'Рейдер' }, 'first-body')],
+  ) {
+    this.actors.push(...bodies)
+  }
+  get bodies() {
+    return this.actors.filter((a) => a.role === 'corpse')
+  }
   join(player: Character, send: Peer['send']): Peer {
     const peer = { player, send, until: 0, node: 'root', lastChat: -5 }
     this.peers.set(player.id, peer)
@@ -35,6 +45,35 @@ export class World {
     peer.npc = undefined
     peer.node = 'root'
     peer.send({ kind: 'talk', dialog: null })
+  }
+  private trace(from: Point, to: Point, hit: boolean, hostile: boolean) {
+    for (const peer of this.peers.values())
+      if (distance(peer.player, from) < 900) {
+        peer.send({
+          kind: 'shot',
+          from: { x: from.x, y: from.y },
+          to: { x: to.x, y: to.y },
+          hit,
+          hostile,
+        })
+      }
+  }
+  private shoot(peer: Peer, a: Actor, zone: number, manual: boolean) {
+    if ((peer.nextShot || 0) > this.time) return
+    const p = peer.player
+    const before = p.ammo,
+      hp = a.hp
+    const result = attack(p, a, zone, this.time, manual)
+    peer.nextShot = this.time + (before === p.ammo ? 0.55 : Math.max(0.18, weapons[p.weapon].ap * 0.022))
+    if (p.ammo < before) {
+      p.angle = Math.atan2(a.y - p.y, a.x - p.x)
+      this.trace(p, a, a.hp < hp, false)
+      if (a.hp <= 0) {
+        this.actors.push(remains(a, 'body-' + crypto.randomUUID()))
+        for (const q of this.peers.values()) if (q.npc === a) this.close(q)
+      }
+    }
+    peer.send({ kind: 'note', text: result })
   }
   command(peer: Peer, c: Command) {
     const { player: p, send } = peer
@@ -52,6 +91,19 @@ export class World {
           peer.until = this.time + 0.45
         }
         return
+      case 'fire': {
+        if (peer.npc || (peer.nextShot || 0) > this.time) return
+        const options = this.actors
+          .filter((a) => a.role === 'enemy' && near(a) && (!c.id || a.id === c.id))
+          .sort((a, b) => distance(a, p) - distance(b, p))
+        const target = options.find((a) => lineClear(p, a)) || options[0]
+        if (!target) {
+          peer.nextShot = this.time + 0.45
+          return note('Нет противника на дистанции выстрела.')
+        }
+        this.shoot(peer, target, 0, true)
+        return
+      }
       case 'chat':
         if (this.time - peer.lastChat < 0.8) return
         peer.lastChat = this.time
@@ -75,6 +127,15 @@ export class World {
         show()
         return
       }
+      case 'transfer': {
+        const a = peer.npc
+        if (!a?.loot || a.role !== 'corpse' || !near(a)) return
+        const result = transfer(p, a.loot, c.item, c.take)
+        if (result) note(result)
+        for (const q of this.peers.values())
+          if (q.npc === a) q.send({ kind: 'talk', dialog: talk(q.player, a, q.node, this.stock) })
+        return
+      }
       case 'trade':
         if (!peer.npc || !near(peer.npc) || !dialog()?.shop) return
         note(trade(p, this.stock, c.item, c.buy))
@@ -89,9 +150,9 @@ export class World {
         if (!option || option.locked) return
         if (c.id === 'bye') return this.close(peer)
         if (a.role === 'enemy') {
-          note(attack(p, a, Number(c.id.at(-1)), this.time))
-          if (a.hp <= 0) return this.close(peer)
-          return show()
+          this.shoot(peer, a, Number(c.id.at(-1)), false)
+          if (a.hp > 0) show()
+          return
         }
         const text = reply(p, a, c.id)
         if (text) {
@@ -105,13 +166,20 @@ export class World {
     }
   }
   step(dt: number) {
+    const previous = this.time
     this.time += dt
+    if (Math.floor(previous / 5) !== Math.floor(this.time / 5)) {
+      const open = new Set(Array.from(this.peers.values(), (q) => q.npc))
+      this.actors = this.actors.filter(
+        (a) => !a.loot || open.has(a) || Object.values(a.loot.bag).some(Boolean),
+      )
+    }
     const players = Array.from(this.peers.values(), (q) => q.player)
     for (const a of this.actors) {
       if (a.speed && (!players.length || !players.some((p) => distance(a.home, p) < 1800))) {
         if (Math.floor(this.time) === Math.floor(this.time - dt)) continue
         live(a, [], this.time, 1)
-      } else live(a, players, this.time, dt)
+      } else live(a, players, this.time, dt, (from, to, hit) => this.trace(from, to, hit, true))
     }
     for (const peer of this.peers.values()) {
       const { player: p, send, npc: a } = peer

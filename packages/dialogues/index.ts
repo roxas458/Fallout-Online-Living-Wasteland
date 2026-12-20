@@ -16,6 +16,7 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
     options: [...options, choice('bye', 'Завершить разговор')],
   })
   const back = choice('root', 'Вернуться')
+  if (a.role === 'corpse') return { npc: a.id, title: a.name, body: 'Обыск', options: [], loot: a.loot }
   if (a.role === 'enemy') {
     const target = chances(p, a)
     return {
@@ -24,7 +25,10 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
       body: 'Куда целиться? Выстрел стоит ' + weapons[p.weapon].ap + ' ОД.',
       target,
       options: [
-        ...zones.map((z, i) => choice('hit' + i, z + ' · ' + target[i] + '%')),
+        ...zones.map((part, i) => {
+          const z = a.ranged && i === 2 ? 'Ноги' : part
+          return choice('hit' + i, z + ' · ' + target[i] + '%')
+        }),
         choice('bye', 'Отменить'),
       ],
     }
@@ -54,6 +58,48 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
         : 'В наушниках шум дороги и короткие голоса. Линия работает.',
     )
   }
+  if (a.id === 'nico')
+    return say(
+      p.relay === 'new' || p.relay === 'accepted'
+        ? 'Я считал опоры и звал сестру. Хочу, чтобы Мира услышала меня.'
+        : p.frequency === 'open'
+          ? 'Радио снова работает! Передай Мире, что я у колодца.'
+          : 'Теперь говорят только взрослые. Я слышу их, они меня — нет.',
+    )
+  if (a.id === 'ines') {
+    if (p.gate === 'free') return say('Чистая вода дошла до Старого города. Слышишь, как поют трубы?')
+    if (p.gate === 'toll')
+      return say(
+        'Вчера пришёл первый обоз. Смотрители ведут счёт каждой бочке. В городе вода теперь по расписанию.',
+      )
+    if (p.gate === 'filters') {
+      const ready = p.bag.cloth >= 2 && p.bag.scrap >= 3
+      return say(
+        'Мы пустили насос вхолостую. Мне нужен корпус для твоих фильтров. Кто получит первую воду?',
+        choice('free', 'Собрать корпус и открыть городскую сеть.', !ready),
+        choice('toll', 'Передать узел Союзу за долю от продажи.', !ready),
+        choice('bypass', '[Интеллект 8] Пустить воду в обход сломанного узла.', p.special[4] < 8),
+      )
+    }
+    if (p.relay !== 'done' || p.contract !== 'done')
+      return say(
+        'Твоя накладная? Груз принимаю только после сигнала с Перегона. Сначала помоги Мире и Веге.',
+      )
+    return say(
+      p.frequency === 'open'
+        ? 'Ты открыл эфир. Нико успел передать показания датчиков. Вода в реке чистая. Соль поступает из наших же старых труб!'
+        : 'На закрытой частоте мне предложили молчать. На самом деле в реке чистая вода. Соль у нас в трубах.',
+      choice('filters', 'Доставлю детали для промывки. Что нужно?'),
+    )
+  }
+  if (a.role === 'settler' && a.id !== 'runner')
+    return say(
+      p.gate === 'free'
+        ? 'Утром из крана пошла чистая вода. Никогда не думал, что услышу этот звук.'
+        : p.gate === 'toll'
+          ? 'Воду по-прежнему возят караваны. Зато теперь знаем расписание.'
+          : 'Я видел, как к шлюзу 12 по ночам подгоняют цистерны. Спроси у Инес. Она инженер.',
+    )
   if (a.role === 'guide' && node !== 'rumor') {
     if (node === 'why')
       return say(
@@ -109,6 +155,11 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
       choice('rumor', 'Где найти припасы?'),
     )
   }
+  if (a.role === 'medic' && a.id !== 'doctor')
+    return say(
+      'Могу обработать раны и снять облучение.',
+      choice('heal', 'Лечение · 15 кр.', p.caps < 15 || (p.hp === p.maxHp && !p.rad)),
+    )
   if (a.role === 'medic') {
     const options = [
       choice(
@@ -153,11 +204,31 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
 // Options are regenerated from authoritative state before this reducer runs.
 export function reply(p: Character, a: Actor, id: string) {
   switch (id) {
+    case 'filters':
+      p.gate = 'filters'
+      return log(p, 'Цена воды · нужны две ткани и три детали из металлолома.')
+    case 'free':
+    case 'toll':
+    case 'bypass': {
+      if (id !== 'bypass') {
+        p.bag.cloth -= 2
+        p.bag.scrap -= 3
+      }
+      p.gate = id === 'toll' ? 'toll' : 'free'
+      reward(p, 180, p.gate === 'free' ? 55 : 140, p.gate === 'free' ? 6 : -2)
+      return log(
+        p,
+        p.gate === 'free'
+          ? 'Цена воды · вода пошла в город. +180 опыта, +55 крышек.'
+          : 'Цена воды · заключён контракт с караваном. +180 опыта, +140 крышек.',
+      )
+    }
     case 'accept':
       p.relay = 'accepted'
       return log(p, 'Голос в пыли · код 727. Найдите мачту № 7.')
     case 'open':
     case 'private':
+      p.frequency = id
       p.relay = id
       return log(p, id === 'open' ? 'Открытый эфир включён.' : 'Линия передана каравану.')
     case 'finish': {

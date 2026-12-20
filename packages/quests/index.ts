@@ -14,6 +14,18 @@ export function objective(p: Character): { title: string; text: string; point: P
       text: p.contract === 'new' ? 'Узнать, что нужно доктору Веге.' : 'Принести Веге две бутылки воды.',
       point: { x: 102, y: 110 },
     }
+  if (!p.gate)
+    return {
+      title: 'Цена воды',
+      text: 'Найти Инес Крус у шлюза 12 на юге.',
+      point: { x: -296, y: 1156 },
+    }
+  if (p.gate === 'filters')
+    return {
+      title: 'Цена воды',
+      text: 'Принести Инес два куска ткани и три детали из металлолома.',
+      point: { x: -296, y: 1156 },
+    }
   return {
     title: 'За горизонтом',
     text: 'Исследовать Пустошь. Открыто локаций — ' + p.visited.length + ' / ' + sites.length + '.',

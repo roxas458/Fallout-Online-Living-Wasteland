@@ -1,3 +1,4 @@
+import type { Actor } from '../../../packages/alife'
 import { DatabaseSync } from 'node:sqlite'
 import { promisify } from 'node:util'
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
@@ -17,6 +18,7 @@ export class Store {
  CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, login TEXT UNIQUE, salt TEXT, hash BLOB);
  CREATE TABLE IF NOT EXISTS sessions (key TEXT PRIMARY KEY, owner TEXT REFERENCES accounts(id), expires INTEGER);
  CREATE TABLE IF NOT EXISTS heroes (id TEXT PRIMARY KEY, owner TEXT REFERENCES accounts(id), name TEXT UNIQUE, state TEXT, saved INTEGER);
+ CREATE TABLE IF NOT EXISTS remains (id INTEGER PRIMARY KEY, bodies TEXT);
  CREATE TABLE IF NOT EXISTS world (id INTEGER PRIMARY KEY, stock TEXT);`)
   }
   session(owner: string) {
@@ -81,12 +83,18 @@ export class Store {
     const row = this.db.prepare('SELECT stock FROM world WHERE id=1').get()
     return row ? JSON.parse(String(row.stock)) : newStock()
   }
-  save(players: Character[], stock: Bag) {
+  bodies(): Actor[] | undefined {
+    const row = this.db.prepare('SELECT bodies FROM remains WHERE id=1').get()
+    return row ? JSON.parse(String(row.bodies)) : undefined
+  }
+  save(players: Character[], stock: Bag, bodies?: Actor[]) {
     this.db.exec('BEGIN IMMEDIATE')
     try {
       const update = this.db.prepare('UPDATE heroes SET state=?,saved=? WHERE id=?')
       for (const p of players) update.run(JSON.stringify(p), Date.now(), p.id)
       this.db.prepare('INSERT OR REPLACE INTO world VALUES (1,?)').run(JSON.stringify(stock))
+      if (bodies)
+        this.db.prepare('INSERT OR REPLACE INTO remains VALUES (1,?)').run(JSON.stringify(bodies))
       this.db.exec('COMMIT')
     } catch (e) {
       this.db.exec('ROLLBACK')

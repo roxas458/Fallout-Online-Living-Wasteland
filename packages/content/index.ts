@@ -41,6 +41,7 @@ export const roles = {
   enemy: 'Хищник',
   relay: 'Ретранслятор',
   stash: 'Тайник',
+  corpse: 'Тело',
   settler: 'Житель',
 }
 export type Role = keyof typeof roles

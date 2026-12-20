@@ -36,7 +36,7 @@ describe('Server rules', () => {
   })
   it('keeps spawn and objectives accessible, generates stable chunks', () => {
     expect(terrain(15, 9)).toEqual(terrain(15, 9))
-    expect(sites.length).toBe(231)
+    expect(sites.length).toBe(255)
     for (const site of sites) expect(blocked(site), site.name).toBe(false)
     expect(blocked({ x: -153, y: -124 })).toBe(true)
   })
@@ -141,4 +141,99 @@ it('prevents trade duplication and spending more than available', () => {
   trade(p, s, 'leather', false)
   expect(p.bag.leather).toBe(1)
   expect(protection(p, 'defense')).toBeCloseTo(0.25)
+})
+
+import { vi } from 'vitest'
+import { lineClear } from '../packages/world'
+it('synchronizes a firefight with a witness, respects cover and leaves one shared corpse', () => {
+  const { p, q, w, messages } = setup()
+  const seen: Message[] = []
+  const other = createCharacter('other', { ...spec, name: 'Сосед' })
+  w.join(other, (m) => seen.push(m))
+  const raider = w.actors.find((a) => a.id === 'raider')!
+  Object.assign(raider, { x: 220, y: 0, home: { x: 220, y: 0 } })
+  w.actors = [raider]
+  const rng = vi.spyOn(Math, 'random').mockReturnValue(0)
+  try {
+    w.step(0.05)
+    expect(seen.some((m) => m.kind === 'shot' && m.hostile)).toBe(true)
+    expect(p.hp).toBeLessThan(p.maxHp)
+    w.command(q, { type: 'fire', id: 'raider' })
+    w.command(q, { type: 'fire', id: 'raider' })
+    expect(p.ammo).toBe(11)
+    expect(other.hp).toBe(other.maxHp)
+    expect(messages.filter((m) => m.kind === 'shot' && !m.hostile)).toHaveLength(1)
+    for (let i = 0; i < 2; i++) {
+      for (let step = 0; step < 9; step++) w.step(0.05)
+      w.command(q, { type: 'fire' })
+    }
+    expect(p.kills).toBe(1)
+    expect(w.bodies).toHaveLength(1)
+    expect(w.bodies[0].loot?.bag.hunting).toBe(1)
+    expect(seen.filter((m) => m.kind === 'shot' && !m.hostile)).toHaveLength(3)
+    expect(lineClear({ x: -153, y: -50 }, { x: -153, y: -215 })).toBe(false)
+  } finally {
+    rng.mockRestore()
+  }
+})
+it('shares loot across players without item duplication or resetting wear', () => {
+  const { w, q, p, interact } = setup()
+  const other = createCharacter('2', { ...spec, name: 'Второй' })
+  const q2 = w.join(other, () => {})
+  interact('first-body')
+  w.command(q2, { type: 'interact', id: 'first-body' })
+  const take = { type: 'transfer', item: 'leather', take: true } as const
+  w.command(q, take)
+  w.command(q2, take)
+  expect(p.bag.leather + other.bag.leather).toBe(1)
+  expect(p.wear.leather).toBe(57)
+  w.command(q, { ...take, take: false })
+  w.command(q2, take)
+  expect(other.wear.leather).toBe(57)
+  w.command(q2, { ...take, item: 'all' })
+  w.command(q, { ...take, item: 'all' })
+  expect(other.bag.hunting + p.bag.hunting).toBe(1)
+  expect(other.bag.ammo + p.bag.ammo).toBe(11)
+  w.command(q, { ...take, item: 'rifle', take: false })
+  expect(p.bag.rifle).toBe(1)
+})
+it('refuses overweight transfers and remote access to remains', () => {
+  const { q, p, w, interact } = setup()
+  p.bag.scrap = 50
+  interact('first-body')
+  w.command(q, { type: 'transfer', item: 'hunting', take: true })
+  expect(p.bag.hunting).toBe(0)
+  p.bag.scrap = 0
+  p.x = 2000
+  w.command(q, { type: 'transfer', item: 'all', take: true })
+  expect(p.bag.hunting).toBe(0)
+  expect(w.bodies[0].loot?.bag.hunting).toBe(1)
+})
+it.each(['free', 'toll'])('completes both delivery missions and applies %s ending once', (path) => {
+  const { q, p, interact, answer } = setup()
+  p.relay = 'done'
+  p.x = 103
+  p.y = 110
+  interact('doctor')
+  answer('contract')
+  interact('doctor')
+  answer('deliver')
+  expect(p.contract).toBe('done')
+  p.x = -296
+  p.y = 1156
+  interact('ines')
+  answer('filters')
+  expect(p.gate).toBe('filters')
+  interact('ines')
+  answer('bypass')
+  expect(p.gate).toBe('filters')
+  answer(path)
+  expect(p.gate).toBe(path)
+  expect(p.bag.cloth).toBe(0)
+  expect(p.rep).toBe(path === 'free' ? 8 : 0)
+  const before = p.caps
+  interact('ines')
+  answer(path)
+  expect(p.caps).toBe(before)
+  expect(q.npc?.id).toBe('ines')
 })

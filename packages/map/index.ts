@@ -1,3 +1,4 @@
+import { rail, crossing, lights } from './landmarks'
 import { CHUNK, terrain, roads, sites, seed } from '../world'
 import type { Point } from '../shared'
 
@@ -73,6 +74,7 @@ export function paintChunk(a: number, b: number, { ground, props }: GroundImages
   const x = a * s,
     y = b * s
   ctx.translate(-x, -y)
+  rail(ctx, x, y)
   for (const [p, q] of roads) {
     if (
       Math.max(p.x, q.x) < x - 70 ||
@@ -83,6 +85,7 @@ export function paintChunk(a: number, b: number, { ground, props }: GroundImages
       continue
     road(ctx, p, q)
   }
+  crossing(ctx, x, y)
   for (const site of sites) {
     if (Math.abs(site.x - x - s / 2) > s || Math.abs(site.y - y - s / 2) > s) continue
     const rad = site.kind === 'rad'
@@ -91,6 +94,7 @@ export function paintChunk(a: number, b: number, { ground, props }: GroundImages
     g.addColorStop(1, '#61503400')
     ctx.fillStyle = g
     ctx.fillRect(site.x - 210, site.y - 210, 420, 420)
+    if (site.kind === 'town') lights(ctx, site.x, site.y)
     if (rad) {
       ctx.strokeStyle = '#d5da5890'
       ctx.lineWidth = 2
