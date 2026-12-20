@@ -7,6 +7,7 @@ export const recipes: Recipe[] = [
   { cost: { scrap: 4, cloth: 3 }, result: 'armor' },
   { cost: { scrap: 2 }, result: 'ammo' },
   { cost: { scrap: 1 } },
+  { cost: { scrap: 1, cloth: 1 } },
 ]
 export const materials = (r: Recipe) =>
   itemKeys
@@ -16,7 +17,10 @@ export const materials = (r: Recipe) =>
 export function make(p: Character, i: number) {
   const r = recipes[i]
   if (!r || itemKeys.some((k) => (r.cost[k] || 0) > p.bag[k])) return 'Не хватает материалов.'
-  if (!r.result && p.durability === 100) return 'Карабин в порядке.'
+  const k = i === 4 ? p.suit : p.weapon
+  if (!k) return 'Сначала наденьте броню.'
+  if (!r.result && !p.wear[k]) return 'Ремонт не нужен.'
+  if (r.result === 'armor' && p.bag.armor) return 'Жилет уже есть.'
   const delta =
     (r.result ? goods[r.result].weight : 0) -
     itemKeys.reduce((s, k) => s + (r.cost[k] || 0) * goods[k].weight, 0)
@@ -26,6 +30,6 @@ export function make(p: Character, i: number) {
     p.bag[r.result]++
     return 'Собрано — ' + goods[r.result].name
   }
-  p.durability = Math.min(100, p.durability + 35)
-  return 'Карабин отремонтирован.'
+  p.wear[k] = Math.max(0, (p.wear[k] || 0) - 35)
+  return 'Ремонт выполнен.'
 }

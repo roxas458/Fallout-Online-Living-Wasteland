@@ -28,7 +28,7 @@ export const command = z.discriminatedUnion('type', [
   z.object({ type: z.literal('answer'), id: z.string().max(32) }),
   z.object({ type: z.literal('trade'), item, buy: z.boolean() }),
   z.object({ type: z.literal('use'), item }),
-  z.object({ type: z.literal('make'), recipe: z.int().min(0).max(3) }),
+  z.object({ type: z.literal('make'), recipe: z.int().min(0).max(4) }),
   z.object({ type: z.literal('perk'), perk: z.int().min(0).max(2) }),
   z.object({ type: z.literal('chat'), text: z.string().trim().min(1).max(160) }),
   z.object({ type: z.literal('save') }),

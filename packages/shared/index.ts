@@ -1,3 +1,4 @@
+import type { Weapon, Suit } from '../content/gear'
 import type { Item, Role } from '../content'
 export interface Point {
   x: number
@@ -27,9 +28,9 @@ export interface Character extends Marker {
   caps: number
   bag: Bag
   ammo: number
-  durability: number
-  equipped: boolean
-  armored: boolean
+  wear: Partial<Bag>
+  weapon: Weapon
+  suit?: Suit
   relay: 'new' | 'accepted' | 'open' | 'private' | 'done'
   contract: 'new' | 'accepted' | 'done'
   rep: number

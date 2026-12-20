@@ -1,3 +1,4 @@
+import { gear } from './gear'
 export const stats = ['Сила', 'Восприятие', 'Выносливость', 'Харизма', 'Интеллект', 'Ловкость', 'Удача']
 export const effects = [
   'Грузоподъёмность',
@@ -26,20 +27,9 @@ export const goods = {
     name: 'Комплект патронов',
     weight: 0.2,
     cost: 12,
-    desc: '12 патронов. Для перезарядки нажмите R.',
+    desc: 'Заряд на 12 выстрелов. Для перезарядки нажмите R.',
   },
-  rifle: {
-    name: 'Карабин «Ветер»',
-    weight: 3.2,
-    cost: 90,
-    desc: 'Дальний бой. Магазин на 12 патронов.',
-  },
-  armor: {
-    name: 'Защитный жилет',
-    weight: 3.8,
-    cost: 70,
-    desc: 'Уменьшает урон от тварей и облучение вдвое.',
-  },
+  ...gear,
 }
 export type Item = keyof typeof goods
 export const itemKeys = Object.keys(goods) as Item[]
@@ -59,3 +49,5 @@ export const perks = [
   { name: 'Крепкий орешек', desc: 'Максимум ОЗ увеличен на 30.' },
   { name: 'Экономный', desc: 'Скидка 15% при покупках.' },
 ]
+
+export const emptyBag = () => Object.fromEntries(itemKeys.map((k) => [k, 0])) as Record<Item, number>

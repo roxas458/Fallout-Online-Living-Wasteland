@@ -1,6 +1,6 @@
 import type { Character } from '../shared'
 import type { Creation } from '../network'
-import { perks } from '../content'
+import { perks, emptyBag } from '../content'
 export function createCharacter(id: string, spec: Creation): Character {
   const hp = 90 + spec.special[2] * 10,
     ap = 50 + spec.special[5] * 5
@@ -21,11 +21,24 @@ export function createCharacter(id: string, spec: Creation): Character {
     hunger: 9,
     thirst: 14,
     caps: 65,
-    bag: { water: 3, food: 2, med: 2, rad: 1, scrap: 3, cloth: 2, ammo: 4, rifle: 1, armor: 0 },
+    bag: {
+      ...emptyBag(),
+      jacket: 1,
+      compact: 1,
+      water: 3,
+      food: 2,
+      med: 2,
+      rad: 1,
+      scrap: 3,
+      cloth: 2,
+      ammo: 4,
+      rifle: 1,
+      armor: 0,
+    },
     ammo: 12,
-    durability: 100,
-    equipped: true,
-    armored: false,
+    wear: {},
+    weapon: 'rifle',
+    suit: 'jacket',
     relay: 'new',
     contract: 'new',
     rep: 0,

@@ -1,3 +1,4 @@
+import { weapons, suits, type Weapon, type Suit } from '../content/gear'
 import { goods, itemKeys, type Item } from '../content'
 import type { Character } from '../shared'
 export const weight = (p: Character) =>
@@ -26,15 +27,29 @@ export function use(p: Character, k: Item) {
       if (p.ammo === 12) return 'Магазин полон.'
       p.ammo = 12
       break
-    case 'armor':
-      p.armored = !p.armored
-      return p.armored ? 'Жилет надет.' : 'Жилет снят.'
-    case 'rifle':
-      p.equipped = !p.equipped
-      return p.equipped ? 'Карабин в руках.' : 'Карабин убран.'
     default:
+      if (isWeapon(k)) {
+        p.weapon = k
+        return 'Выбрано — ' + goods[k].name
+      }
+      if (isSuit(k)) {
+        p.suit = p.suit === k ? undefined : k
+        return p.suit ? 'Надето — ' + goods[k].name : 'Броня снята.'
+      }
       return 'Материал для сборки.'
   }
   p.bag[k]--
   return 'Использовано — ' + goods[k].name
 }
+export function isWeapon(k: Item): k is Weapon {
+  return k in weapons
+}
+export function isSuit(k: Item): k is Suit {
+  return k in suits
+}
+export const condition = (p: Character, k: Item) => 100 - (p.wear[k] || 0)
+export function degrade(p: Character, k: Item) {
+  p.wear[k] = Math.min(100, (p.wear[k] || 0) + 1)
+}
+export const protection = (p: Character, kind: 'defense' | 'shield') =>
+  p.suit && condition(p, p.suit) > 0 ? suits[p.suit][kind] * 0.01 : 0

@@ -1,3 +1,4 @@
+import { protection, degrade } from '../inventory'
 import { distance, type Character, type Marker, type Point } from '../shared'
 import { advance, sites } from '../world'
 import type { Role } from '../content'
@@ -85,7 +86,8 @@ export function live(actor: Actor, players: Character[], time: number, dt: numbe
     const d = distance(nearest, actor)
     if (d < 32) {
       if (time >= actor.cooldown) {
-        nearest.hp = Math.max(0, nearest.hp - (nearest.armored ? 4 : 8))
+        nearest.hp = Math.max(0, nearest.hp - 8 * (1 - protection(nearest, 'defense')))
+        if (nearest.suit) degrade(nearest, nearest.suit)
         actor.cooldown = time + 1.6
       }
       return

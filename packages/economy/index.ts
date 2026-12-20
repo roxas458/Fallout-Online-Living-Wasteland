@@ -1,7 +1,10 @@
+import { gear } from '../content/gear'
 import type { Bag, Character } from '../shared'
-import { goods, type Item } from '../content'
+import { goods, emptyBag, itemKeys, type Item } from '../content'
 import { weight, capacity } from '../inventory'
 export const newStock = (): Bag => ({
+  ...emptyBag(),
+  ...Object.fromEntries(itemKeys.filter((k) => k in gear).map((k) => [k, 4])),
   water: 20,
   food: 14,
   med: 8,
@@ -21,10 +24,11 @@ export function price(p: Character, k: Item, qty: number, buy: boolean) {
 export function trade(p: Character, stock: Bag, k: Item, buy: boolean) {
   const n = price(p, k, stock[k], buy)
   if (buy) {
+    if (k in gear && p.bag[k]) return 'Уже есть в рюкзаке.'
     if (!stock[k] || p.caps < n) return 'Товар закончился или не хватает крышек.'
     if (weight(p) + goods[k].weight > capacity(p)) return 'Слишком большой вес.'
-  } else if (!p.bag[k] || k === 'rifle' || (k === 'armor' && p.armored))
-    return 'Нельзя продать этот предмет.'
+  } else if (!p.bag[k] || p.weapon === k || p.suit === k) return 'Нельзя продать этот предмет.'
+  if (!buy && k in gear) delete p.wear[k]
   const d = buy ? 1 : -1
   p.caps -= d * n
   stock[k] -= d

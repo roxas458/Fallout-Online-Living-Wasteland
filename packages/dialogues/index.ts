@@ -1,3 +1,4 @@
+import { weapons } from '../content/gear'
 import { log, reward } from '../character'
 import { roles } from '../content'
 import { chances, zones } from '../combat'
@@ -20,7 +21,7 @@ export function talk(p: Character, a: Actor, node: string, stock: Bag): Dialog {
     return {
       npc: a.id,
       title: 'V.A.T.S. · ' + a.name,
-      body: 'Куда целиться? Выстрел стоит 16 ОД.',
+      body: 'Куда целиться? Выстрел стоит ' + weapons[p.weapon].ap + ' ОД.',
       target,
       options: [
         ...zones.map((z, i) => choice('hit' + i, z + ' · ' + target[i] + '%')),

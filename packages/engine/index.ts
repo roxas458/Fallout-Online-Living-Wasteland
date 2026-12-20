@@ -1,3 +1,4 @@
+import { weapons } from '../content/gear'
 import { type Bag, type Character, type Frame, type Message, distance } from '../shared'
 import { advance, cell, hazardous, key, REACH, sites } from '../world'
 import { marker, population, live, type Actor } from '../alife'
@@ -41,7 +42,9 @@ export class World {
     const dialog = () => peer.npc && talk(p, peer.npc, peer.node, this.stock)
     const show = () => send({ kind: 'talk', dialog: dialog() || null })
     const near = (a: Actor) =>
-      a.hp > 0 && distance(p, a) <= (a.role === 'enemy' ? 320 : REACH) && !p.opened.includes(a.id)
+      a.hp > 0 &&
+      distance(p, a) <= (a.role === 'enemy' ? weapons[p.weapon].range : REACH) &&
+      !p.opened.includes(a.id)
     switch (c.type) {
       case 'move':
         if (!peer.npc) {
@@ -112,7 +115,8 @@ export class World {
     }
     for (const peer of this.peers.values()) {
       const { player: p, send, npc: a } = peer
-      if (a && (a.hp <= 0 || distance(a, p) > (a.role === 'enemy' ? 320 : REACH))) this.close(peer)
+      if (a && (a.hp <= 0 || distance(a, p) > (a.role === 'enemy' ? weapons[p.weapon].range : REACH)))
+        this.close(peer)
       const m = peer.move
       let sprint = false
       if (m && this.time <= peer.until && (m.x || m.y)) {

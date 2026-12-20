@@ -102,3 +102,43 @@ describe('Server rules', () => {
     expect(p.ammo).toBe(12)
   })
 })
+
+import { suits, weapons } from '../packages/content/gear'
+import { use, condition, protection } from '../packages/inventory'
+it('changes combat stats on equipment, applies wear and pays for repair', () => {
+  const { w, q, p, interact, answer } = setup()
+  const hound = w.actors.find((a) => a.id === 'hound')!
+  expect(Object.keys(weapons)).toHaveLength(24)
+  expect(Object.keys(suits)).toHaveLength(18)
+  p.x = -380
+  p.y = 36
+  use(p, 'compact')
+  const ap = p.ap
+  interact('hound')
+  answer('hit0')
+  expect(p.ap).toBe(ap - weapons.compact.ap)
+  expect(p.ammo).toBe(11)
+  expect(condition(p, 'compact')).toBe(99)
+  make(p, 3)
+  expect(condition(p, 'compact')).toBe(100)
+  expect(p.bag.scrap).toBe(2)
+  expect(protection(p, 'defense')).toBeCloseTo(0.12)
+  Object.assign(hound, { x: p.x - 12, y: p.y })
+  w.step(0.05)
+  expect(condition(p, 'jacket')).toBe(99)
+  expect(p.hp).toBeCloseTo(p.maxHp - 8 * 0.88)
+  use(p, 'jacket')
+  expect(protection(p, 'defense')).toBe(0)
+})
+it('prevents trade duplication and spending more than available', () => {
+  const { p } = setup(),
+    s = newStock()
+  trade(p, s, 'leather', true)
+  const before = structuredClone(p)
+  trade(p, s, 'leather', true)
+  expect(p).toEqual(before)
+  use(p, 'leather')
+  trade(p, s, 'leather', false)
+  expect(p.bag.leather).toBe(1)
+  expect(protection(p, 'defense')).toBeCloseTo(0.25)
+})
